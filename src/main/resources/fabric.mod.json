@@ -16,6 +16,9 @@
 	"entrypoints": {
 		"client": [
 			"io.github.mgjuhler.villagertradeinfo.VillagerTradeInfoClient"
+		],
+		"modmenu": [
+			"io.github.mgjuhler.villagertradeinfo.ModMenuIntegration"
 		]
 	},
 	"depends": {

@@ -21,5 +21,11 @@
 	"villagertradeinfo.key.open": "Open villager trades",
 	"key.category.villagertradeinfo.keys": "VillagerTradeInfo",
 	"villagertradeinfo.guide.gone": "The villager with %s is gone",
-	"villagertradeinfo.key.stop_guide": "Stop the guide"
+	"villagertradeinfo.key.stop_guide": "Stop the guide",
+	"villagertradeinfo.config.title": "VillagerTradeInfo settings",
+	"villagertradeinfo.config.radius": "Radius (blocks)",
+	"villagertradeinfo.config.open_tab": "Tab when opening",
+	"villagertradeinfo.config.wandering_traders": "Show wandering traders",
+	"villagertradeinfo.config.glow_target": "Outline on the villager you are led to",
+	"villagertradeinfo.config.hud_arrow": "Arrow and distance on screen"
 }

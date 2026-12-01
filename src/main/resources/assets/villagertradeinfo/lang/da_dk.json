@@ -21,5 +21,11 @@
 	"villagertradeinfo.key.open": "Åbn villager-handler",
 	"key.category.villagertradeinfo.keys": "VillagerTradeInfo",
 	"villagertradeinfo.guide.gone": "Villageren med %s er væk",
-	"villagertradeinfo.key.stop_guide": "Stop vejvisning"
+	"villagertradeinfo.key.stop_guide": "Stop vejvisning",
+	"villagertradeinfo.config.title": "VillagerTradeInfo-indstillinger",
+	"villagertradeinfo.config.radius": "Radius (blokke)",
+	"villagertradeinfo.config.open_tab": "Fane ved åbning",
+	"villagertradeinfo.config.wandering_traders": "Vis omvandrende handlende",
+	"villagertradeinfo.config.glow_target": "Omrids på den villager, du ledes hen til",
+	"villagertradeinfo.config.hud_arrow": "Pil og afstand på skærmen"
 }

@@ -93,6 +93,7 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 			guideEndsWithMessageWhenTheVillagerIsGone(ctx, server);
 			guidePointsAtLastKnownPlaceWhenFarAway(ctx, server);
 			stopKeyClearsTheGuide(ctx);
+			configScreenOpensAndSaves(ctx);
 
 			priceMatchesTheMerchantScreen(ctx, server);
 			scanDoesNotChangeTheVillager(ctx, server);
@@ -375,6 +376,25 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 		ctx.runOnClient(mc -> VillagerTradeInfoClient.stopGuide());
 		ctx.waitTicks(2);
 		check("stop key clears the guide", () -> ctx.computeOnClient(mc -> Guide.active() ? "still guiding" : null));
+	}
+
+	private void configScreenOpensAndSaves(ClientGameTestContext ctx) {
+		ctx.setScreen(() -> io.github.mgjuhler.villagertradeinfo.ConfigScreenBuilder.build(null));
+		ctx.waitTicks(5);
+		check("config screen opens", () -> ctx.computeOnClient(mc -> mc.screen != null ? null : "config screen did not open"));
+		ctx.takeScreenshot("villagertradeinfo-config");
+		if (!ctx.tryClickScreenButton("Save & Quit") && !ctx.tryClickScreenButton("Save & Done")) {
+			ctx.runOnClient(mc -> mc.setScreen(null));
+		}
+		ctx.waitTicks(2);
+		check("config screen closes", () -> ctx.computeOnClient(mc -> mc.screen == null ? null : "config screen did not close"));
+		int before = VillagerTradeInfoClient.config().radius;
+		VillagerTradeInfoClient.config().radius = 111;
+		VillagerTradeInfoClient.saveConfig();
+		int stored = io.github.mgjuhler.villagertradeinfo.core.config.ConfigIO.load(VillagerTradeInfoClient.configFile()).radius;
+		VillagerTradeInfoClient.config().radius = before;
+		VillagerTradeInfoClient.saveConfig();
+		check("config save and load round trip", () -> stored == 111 ? null : "stored radius is " + stored);
 	}
 
 	private void starSurvivesClosingTheWorld(ClientGameTestContext ctx) {
