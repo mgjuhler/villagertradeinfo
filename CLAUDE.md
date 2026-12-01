@@ -10,7 +10,7 @@ Ren Fabric-**klientmod** til Minecraft **26.1.2** (range `~26.1`): én skærm me
 - Opgave 1–9 i planen er bygget og testet automatisk: 65 JUnit-tests og 61 in-game-tjek, alle grønne. Uafhængigt review af hele grenen er kørt (Opus; Fable-reviewet ramte grænsen), og syv fund er rettet med test først.
 - Standardtasten er **K**, ikke V som i spec'en: V åbner AutoFish i Mads' Fabulously Optimized-instans (tjekket i `options.txt` 01-12).
 - Jarren ligger i Mads' instans (`Fabulously Optimized (1)\mods`).
-- **Udestår:** Mads' egen afprøvning (find en bog blandt hans villagers, sammenlign tre priser, mærk efter hak med alle villagers i radius), CurseForge-projektet (oprettes af Mads), release 1.0.0.
+- **Udgivet:** 1.0.0 den 01-12-2026 på GitHub (tag v1.0.0) og CurseForge (projekt 1844758, fil 9950180). Logo og ikon er udkast F (bog ⇄ smaragd).
 - Fase 2 (servere) er ikke bestilt.
 
 ## Build og test
