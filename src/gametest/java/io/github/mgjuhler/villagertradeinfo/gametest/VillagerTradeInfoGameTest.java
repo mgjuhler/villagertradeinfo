@@ -8,6 +8,8 @@ import io.github.mgjuhler.villagertradeinfo.core.model.EnchantInfo;
 import io.github.mgjuhler.villagertradeinfo.core.model.TradeInfo;
 import io.github.mgjuhler.villagertradeinfo.core.model.TradeSnapshot;
 import io.github.mgjuhler.villagertradeinfo.core.model.VillagerInfo;
+import io.github.mgjuhler.villagertradeinfo.guide.Guide;
+import io.github.mgjuhler.villagertradeinfo.guide.GuideHud;
 import io.github.mgjuhler.villagertradeinfo.screen.TradeScreen;
 import io.github.mgjuhler.villagertradeinfo.source.SingleplayerTradeSource;
 import java.util.ArrayList;
@@ -86,12 +88,21 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 			emptyStateWithoutVillagers(ctx, server);
 			starIsSavedForThisWorld(ctx);
 
+			selectingARowTargetsThatVillager(ctx);
+			guideEndsWhenTheVillagerIsOpened(ctx, server);
+			guideEndsWithMessageWhenTheVillagerIsGone(ctx, server);
+			guidePointsAtLastKnownPlaceWhenFarAway(ctx, server);
+			stopKeyClearsTheGuide(ctx);
+
 			priceMatchesTheMerchantScreen(ctx, server);
 			scanDoesNotChangeTheVillager(ctx, server);
 			unopenedVillagerCanStillBeRerolled(ctx, server);
 			wanderingTraderIncludedUnlessDisabled(ctx, server);
+			// leave the world with a guide running
+			chooseBook(ctx, "enchantment:minecraft:mending");
 			save = sp.getWorldSave();
 		}
+		check("guide is cleared when the world is left", () -> ctx.computeOnClient(mc -> Guide.active() ? "still guiding with no world open" : null));
 		// Close the world and open it again: the star must still be there.
 		try (TestSingleplayerContext sp = save.open()) {
 			ctx.waitTicks(40);
@@ -111,7 +122,7 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 			}
 			return "no key mapping named villagertradeinfo.key.open";
 		}));
-		ctx.runOnClient(mc -> VillagerTradeInfoClient.openScreen());
+		ctx.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_V);
 		ctx.waitTicks(5);
 		check("open key opens the screen", () -> ctx.computeOnClient(mc -> mc.screen instanceof TradeScreen ? null : "screen is " + mc.screen));
 		ctx.runOnClient(mc -> mc.setScreen(null));
@@ -255,6 +266,115 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 		check("marked only", () -> rows(ctx, screen).size() == 1 ? null : rows(ctx, screen).size() + " rows");
 		ctx.runOnClient(mc -> mc.setScreen(null));
 		ctx.waitTicks(2);
+	}
+
+	// ---------------------------------------------------------------- the guide
+
+	/** Opens the screen and picks the line of a book, as a click on it does. */
+	private void chooseBook(ClientGameTestContext ctx, String key) {
+		TradeScreen screen = open(ctx, 32);
+		ctx.runOnClient(mc -> screen.choose(row(screen.visibleRows(), key)));
+		ctx.waitTicks(5);
+	}
+
+	private void selectingARowTargetsThatVillager(ClientGameTestContext ctx) {
+		chooseBook(ctx, "enchantment:minecraft:mending");
+		check("selecting a row targets that villager", () -> ctx.computeOnClient(mc -> {
+			if (mc.screen != null) return "the screen stayed open";
+			if (!Guide.active() || !mendingLibrarian.equals(Guide.targetId())) return "target is " + Guide.targetId();
+			var target = mc.level.getEntity(mendingLibrarian);
+			var other = mc.level.getEntity(toolsmith);
+			if (target == null || other == null) return "villagers are not known to the client";
+			if (!mc.shouldEntityAppearGlowing(target)) return "the target has no outline";
+			if (mc.shouldEntityAppearGlowing(other)) return "another villager has an outline too";
+			String hud = GuideHud.text(mc);
+			if (hud == null || !hud.contains("Mending") || !hud.contains("3 m")) return "HUD says: " + hud;
+			return null;
+		}));
+		ctx.takeScreenshot("villagertradeinfo-guide");
+		VillagerTradeInfoClient.config().glowTarget = false;
+		VillagerTradeInfoClient.config().hudArrow = false;
+		try {
+			check("outline and arrow can be switched off", () -> ctx.computeOnClient(mc -> {
+				if (mc.shouldEntityAppearGlowing(mc.level.getEntity(mendingLibrarian))) return "outline still on";
+				return GuideHud.text(mc) == null ? null : "HUD still shows " + GuideHud.text(mc);
+			}));
+		} finally {
+			VillagerTradeInfoClient.config().glowTarget = true;
+			VillagerTradeInfoClient.config().hudArrow = true;
+		}
+	}
+
+	private void guideEndsWhenTheVillagerIsOpened(ClientGameTestContext ctx, TestServerContext server) {
+		chooseBook(ctx, "enchantment:minecraft:efficiency");
+		// opening another villager does not end it
+		rightClickVillagerAt(ctx, server, 0.5, 6.5);
+		check("opening another villager keeps the guide", () -> ctx.computeOnClient(mc ->
+				Guide.active() && efficiencyLibrarian.equals(Guide.targetId()) ? null : "guide ended or changed target"));
+		rightClickVillagerAt(ctx, server, -4.5, 2.5);
+		check("guide ends when the villager is opened", () -> ctx.computeOnClient(mc -> Guide.active() ? "still guiding" : null));
+		server.runCommand("tp @a 0.5 100 0.5 0 0");
+		ctx.waitTicks(10);
+	}
+
+	/** Stands the player in front of the villager at x,z and right-clicks it with the real mouse button. */
+	private void rightClickVillagerAt(ClientGameTestContext ctx, TestServerContext server, double x, double z) {
+		// something to stand on, or the player falls out of reach while the villager floats
+		server.runCommand("setblock " + (int) Math.floor(x) + " 99 " + (int) Math.floor(z - 2) + " minecraft:stone");
+		server.runCommand("tp @a " + x + " 100 " + (z - 2) + " 0 0");
+		ctx.waitTicks(10);
+		ctx.getInput().pressMouse(1);
+		ctx.waitTicks(10);
+		check("right-click opened a trading window", () -> ctx.computeOnClient(mc ->
+				mc.screen instanceof net.minecraft.client.gui.screens.inventory.MerchantScreen ? null : "screen is " + mc.screen));
+		ctx.runOnClient(mc -> mc.player.closeContainer());
+		ctx.waitTicks(5);
+	}
+
+	private void guideEndsWithMessageWhenTheVillagerIsGone(ClientGameTestContext ctx, TestServerContext server) {
+		UUID doomed = server.computeOnServer(s -> spawnVillager(s.overworld(), VillagerProfession.LIBRARIAN, 2.5, 100, -3.5,
+				offers(book(s.overworld(), 7, Enchantments.SILK_TOUCH, 1, 0))));
+		ctx.waitTicks(10);
+		chooseBook(ctx, "enchantment:minecraft:silk_touch");
+		check("guide targets the new villager", () -> ctx.computeOnClient(mc -> doomed.equals(Guide.targetId()) ? null : "target is " + Guide.targetId()));
+		server.runOnServer(s -> s.overworld().getEntity(doomed).discard());
+		ctx.waitTicks(10);
+		check("a villager out of sight for a moment is not given up at once", () -> ctx.computeOnClient(mc -> Guide.active() ? null : "gave up after half a second"));
+		// the mod waits two seconds before a villager missing from a loaded area close by counts as gone
+		ctx.waitTicks(60);
+		check("guide ends with a message when the villager is gone", () -> ctx.computeOnClient(mc -> {
+			if (Guide.active()) return "still guiding to a villager that no longer exists";
+			return "villagertradeinfo.guide.gone".equals(Guide.lastMessageKey()) ? null : "message was " + Guide.lastMessageKey();
+		}));
+	}
+
+	private void guidePointsAtLastKnownPlaceWhenFarAway(ClientGameTestContext ctx, TestServerContext server) {
+		chooseBook(ctx, "enchantment:minecraft:mending");
+		server.runCommand("tp @a 600.5 100 0.5 0 0");
+		ctx.waitTicks(60);
+		check("guide keeps pointing at the last known place", () -> ctx.computeOnClient(mc -> {
+			if (!Guide.active()) return "the guide gave up because the villager is out of sight";
+			if (Math.abs(Guide.x() - 3.5) > 0.5) return "last known x is " + Guide.x();
+			String hud = GuideHud.text(mc);
+			return hud != null && hud.contains("597 m") ? null : "HUD says: " + hud;
+		}));
+		server.runCommand("tp @a 0.5 100 0.5 0 0");
+		ctx.waitTicks(40);
+		check("guide still on after coming back", () -> ctx.computeOnClient(mc -> Guide.active() ? null : "guide ended on the way back"));
+	}
+
+	private void stopKeyClearsTheGuide(ClientGameTestContext ctx) {
+		check("stop key is registered without a default key", () -> ctx.computeOnClient(mc -> {
+			for (net.minecraft.client.KeyMapping key : mc.options.keyMappings) {
+				if ("villagertradeinfo.key.stop_guide".equals(key.getName())) {
+					return key.isUnbound() ? null : "the stop key must not claim a key by default";
+				}
+			}
+			return "no key mapping named villagertradeinfo.key.stop_guide";
+		}));
+		ctx.runOnClient(mc -> VillagerTradeInfoClient.stopGuide());
+		ctx.waitTicks(2);
+		check("stop key clears the guide", () -> ctx.computeOnClient(mc -> Guide.active() ? "still guiding" : null));
 	}
 
 	private void starSurvivesClosingTheWorld(ClientGameTestContext ctx) {

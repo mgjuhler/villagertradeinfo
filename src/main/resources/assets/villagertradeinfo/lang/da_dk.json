@@ -19,5 +19,7 @@
 	"villagertradeinfo.status.no_matches": "Intet passer",
 	"villagertradeinfo.status.singleplayer_only": "Virker kun i singleplayer",
 	"villagertradeinfo.key.open": "Åbn villager-handler",
-	"key.category.villagertradeinfo.keys": "VillagerTradeInfo"
+	"key.category.villagertradeinfo.keys": "VillagerTradeInfo",
+	"villagertradeinfo.guide.gone": "Villageren med %s er væk",
+	"villagertradeinfo.key.stop_guide": "Stop vejvisning"
 }
