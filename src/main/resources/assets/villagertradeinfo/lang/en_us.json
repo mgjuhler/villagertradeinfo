@@ -1,3 +1,23 @@
 {
-	"villagertradeinfo.name": "VillagerTradeInfo"
+	"villagertradeinfo.name": "VillagerTradeInfo",
+	"villagertradeinfo.screen.title": "Villager trades",
+	"villagertradeinfo.screen.radius": "Radius",
+	"villagertradeinfo.screen.count": "%s villagers",
+	"villagertradeinfo.screen.scan": "Scan",
+	"villagertradeinfo.screen.search": "Search",
+	"villagertradeinfo.tab.books": "Books",
+	"villagertradeinfo.tab.all": "All trades",
+	"villagertradeinfo.filter.marked": "★ Marked",
+	"villagertradeinfo.filter.max_level": "Top level only",
+	"villagertradeinfo.filter.in_stock": "Can be bought now",
+	"villagertradeinfo.filter.max_price": "Max price",
+	"villagertradeinfo.filter.profession": "Profession: %s",
+	"villagertradeinfo.filter.all_professions": "All",
+	"villagertradeinfo.row.nobody": "nobody sells it",
+	"villagertradeinfo.status.scanning": "Scanning…",
+	"villagertradeinfo.status.no_villagers": "No villagers found",
+	"villagertradeinfo.status.no_matches": "Nothing matches",
+	"villagertradeinfo.status.singleplayer_only": "Works in singleplayer only",
+	"villagertradeinfo.key.open": "Open villager trades",
+	"key.category.villagertradeinfo.keys": "VillagerTradeInfo"
 }

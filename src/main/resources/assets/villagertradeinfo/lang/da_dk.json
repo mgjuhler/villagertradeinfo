@@ -1,3 +1,23 @@
 {
-	"villagertradeinfo.name": "VillagerTradeInfo"
+	"villagertradeinfo.name": "VillagerTradeInfo",
+	"villagertradeinfo.screen.title": "Villager-handler",
+	"villagertradeinfo.screen.radius": "Radius",
+	"villagertradeinfo.screen.count": "%s villagers",
+	"villagertradeinfo.screen.scan": "Scan",
+	"villagertradeinfo.screen.search": "Søg",
+	"villagertradeinfo.tab.books": "Bøger",
+	"villagertradeinfo.tab.all": "Alle handler",
+	"villagertradeinfo.filter.marked": "★ Markerede",
+	"villagertradeinfo.filter.max_level": "Kun maks-niveau",
+	"villagertradeinfo.filter.in_stock": "Kan købes nu",
+	"villagertradeinfo.filter.max_price": "Maks pris",
+	"villagertradeinfo.filter.profession": "Erhverv: %s",
+	"villagertradeinfo.filter.all_professions": "Alle",
+	"villagertradeinfo.row.nobody": "ingen sælger den",
+	"villagertradeinfo.status.scanning": "Scanner…",
+	"villagertradeinfo.status.no_villagers": "Ingen villagers fundet",
+	"villagertradeinfo.status.no_matches": "Intet passer",
+	"villagertradeinfo.status.singleplayer_only": "Virker kun i singleplayer",
+	"villagertradeinfo.key.open": "Åbn villager-handler",
+	"key.category.villagertradeinfo.keys": "VillagerTradeInfo"
 }

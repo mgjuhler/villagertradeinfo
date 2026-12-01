@@ -2,10 +2,13 @@ package io.github.mgjuhler.villagertradeinfo.gametest;
 
 import io.github.mgjuhler.villagertradeinfo.VillagerTradeInfoClient;
 import io.github.mgjuhler.villagertradeinfo.core.PriceCalculator;
+import io.github.mgjuhler.villagertradeinfo.core.TradeFilter;
+import io.github.mgjuhler.villagertradeinfo.core.TradeRow;
 import io.github.mgjuhler.villagertradeinfo.core.model.EnchantInfo;
 import io.github.mgjuhler.villagertradeinfo.core.model.TradeInfo;
 import io.github.mgjuhler.villagertradeinfo.core.model.TradeSnapshot;
 import io.github.mgjuhler.villagertradeinfo.core.model.VillagerInfo;
+import io.github.mgjuhler.villagertradeinfo.screen.TradeScreen;
 import io.github.mgjuhler.villagertradeinfo.source.SingleplayerTradeSource;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +19,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -56,6 +60,7 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
+		TestWorldSave save;
 		try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 			TestServerContext server = sp.getServer();
 			server.runCommand("gamemode creative @a");
@@ -71,13 +76,199 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 			snapshotContainsVillagersInRadiusOnly(ctx);
 			snapshotCarriesEnchantmentLevelAndCosts(ctx);
 			tradeableEnchantmentsListed(ctx);
+
+			openKeyOpensTheScreen(ctx);
+			screenOpensWithBooksTab(ctx);
+			searchNarrowsTheList(ctx);
+			filtersChangeTheList(ctx);
+			allTradesTabShowsEveryTrade(ctx);
+			radiusChangeRescans(ctx);
+			emptyStateWithoutVillagers(ctx, server);
+			starIsSavedForThisWorld(ctx);
+
 			priceMatchesTheMerchantScreen(ctx, server);
 			scanDoesNotChangeTheVillager(ctx, server);
 			unopenedVillagerCanStillBeRerolled(ctx, server);
 			wanderingTraderIncludedUnlessDisabled(ctx, server);
-
-			LOG.info("All VillagerTradeInfo client gametests passed");
+			save = sp.getWorldSave();
 		}
+		// Close the world and open it again: the star must still be there.
+		try (TestSingleplayerContext sp = save.open()) {
+			ctx.waitTicks(40);
+			starSurvivesClosingTheWorld(ctx);
+		}
+		LOG.info("All VillagerTradeInfo client gametests passed");
+	}
+
+	// ---------------------------------------------------------------- the screen
+
+	private void openKeyOpensTheScreen(ClientGameTestContext ctx) {
+		check("open key is registered on V", () -> ctx.computeOnClient(mc -> {
+			for (net.minecraft.client.KeyMapping key : mc.options.keyMappings) {
+				if ("villagertradeinfo.key.open".equals(key.getName())) {
+					return key.isUnbound() ? "the open key has no default" : null;
+				}
+			}
+			return "no key mapping named villagertradeinfo.key.open";
+		}));
+		ctx.runOnClient(mc -> VillagerTradeInfoClient.openScreen());
+		ctx.waitTicks(5);
+		check("open key opens the screen", () -> ctx.computeOnClient(mc -> mc.screen instanceof TradeScreen ? null : "screen is " + mc.screen));
+		ctx.runOnClient(mc -> mc.setScreen(null));
+		ctx.waitTicks(2);
+	}
+
+	/** Opens the screen with a clean filter and waits for its first scan. */
+	private TradeScreen open(ClientGameTestContext ctx, int radius) {
+		ctx.runOnClient(mc -> {
+			VillagerTradeInfoClient.config().radius = radius;
+			TradeScreen.resetFilters();
+			mc.setScreen(new TradeScreen(new SingleplayerTradeSource()));
+		});
+		return waitForRows(ctx);
+	}
+
+	private TradeScreen waitForRows(ClientGameTestContext ctx) {
+		for (int waited = 0; waited < 200; waited++) {
+			ctx.waitTick();
+			TradeScreen screen = ctx.computeOnClient(mc -> mc.screen instanceof TradeScreen t && !t.scanning() ? t : null);
+			if (screen != null) {
+				return screen;
+			}
+		}
+		throw new AssertionError("the screen never finished scanning");
+	}
+
+	private static List<TradeRow> rows(ClientGameTestContext ctx, TradeScreen screen) {
+		return ctx.computeOnClient(mc -> List.copyOf(screen.visibleRows()));
+	}
+
+	private static TradeRow row(List<TradeRow> rows, String key) {
+		return rows.stream().filter(r -> r.key().equals(key)).findFirst().orElse(null);
+	}
+
+	private void screenOpensWithBooksTab(ClientGameTestContext ctx) {
+		TradeScreen screen = open(ctx, 32);
+		List<TradeRow> rows = rows(ctx, screen);
+		check("screen opens with the book catalogue", () -> {
+			if (!"books".equals(ctx.computeOnClient(mc -> screen.tab()))) return "tab is " + screen.tab();
+			TradeRow mending = row(rows, "enchantment:minecraft:mending");
+			if (mending == null || mending.nobodySells()) return "no Mending row with a seller";
+			if (mending.price() != 12 || !mending.villager().id().equals(mendingLibrarian)) return "Mending row is " + mending;
+			TradeRow efficiency = row(rows, "enchantment:minecraft:efficiency");
+			if (efficiency == null || efficiency.level() != 5 || efficiency.price() != 40) return "Efficiency row is " + efficiency;
+			TradeRow unbreaking = row(rows, "enchantment:minecraft:unbreaking");
+			if (unbreaking == null || unbreaking.price() != 19) return "Unbreaking III with demand should cost 19, row is " + unbreaking;
+			TradeRow silk = row(rows, "enchantment:minecraft:silk_touch");
+			if (silk == null || !silk.nobodySells()) return "Silk Touch should be listed as sold by nobody";
+			if (rows.size() < 20) return "only " + rows.size() + " rows in the catalogue";
+			return null;
+		});
+		ctx.takeScreenshot("villagertradeinfo-books");
+	}
+
+	private void searchNarrowsTheList(ClientGameTestContext ctx) {
+		TradeScreen screen = open(ctx, 32);
+		ctx.runOnClient(mc -> screen.setSearch("MEND"));
+		ctx.waitTicks(2);
+		List<TradeRow> rows = rows(ctx, screen);
+		check("search narrows the list", () -> rows.size() == 1 && rows.get(0).key().equals("enchantment:minecraft:mending")
+				? null : "rows are " + rows.stream().map(TradeRow::key).toList());
+		ctx.runOnClient(mc -> screen.setSearch(""));
+		ctx.waitTicks(2);
+		check("clearing the search brings everything back", () -> rows(ctx, screen).size() >= 20 ? null : "list stayed narrow");
+	}
+
+	private void filtersChangeTheList(ClientGameTestContext ctx) {
+		TradeScreen screen = open(ctx, 32);
+		ctx.runOnClient(mc -> screen.setFilter(TradeFilter.NONE.withMaxPrice(20)));
+		ctx.waitTicks(2);
+		List<TradeRow> cheap = rows(ctx, screen);
+		check("max price filter", () -> {
+			if (row(cheap, "enchantment:minecraft:efficiency") != null) return "Efficiency V for 40 is still shown with max price 20";
+			if (row(cheap, "enchantment:minecraft:mending") == null || row(cheap, "enchantment:minecraft:unbreaking") == null) return "cheap books went too";
+			return null;
+		});
+		ctx.runOnClient(mc -> screen.setFilter(TradeFilter.NONE.withInStockOnly(true)));
+		ctx.waitTicks(2);
+		List<TradeRow> buyable = rows(ctx, screen);
+		check("in stock filter", () -> buyable.size() == 3 ? null : "rows are " + buyable.stream().map(TradeRow::key).toList());
+		ctx.takeScreenshot("villagertradeinfo-books-in-stock");
+		ctx.runOnClient(mc -> screen.setFilter(TradeFilter.NONE.withMaxLevelOnly(true).withInStockOnly(true)));
+		ctx.waitTicks(2);
+		check("max level filter combined with in stock", () -> rows(ctx, screen).size() == 3 ? null : "all three are top level and must stay");
+	}
+
+	private void allTradesTabShowsEveryTrade(ClientGameTestContext ctx) {
+		TradeScreen screen = open(ctx, 32);
+		ctx.runOnClient(mc -> screen.setTab("all"));
+		ctx.waitTicks(2);
+		List<TradeRow> rows = rows(ctx, screen);
+		check("all trades tab shows every trade", () -> {
+			if (rows.size() != 5) return rows.size() + " rows, expected 5: " + rows.stream().map(TradeRow::key).toList();
+			TradeRow axe = row(rows, "item:minecraft:diamond_axe");
+			if (axe == null || axe.kind() != TradeRow.Kind.SELL || axe.price() != 17) return "axe row is " + axe;
+			TradeRow paper = row(rows, "item:minecraft:paper");
+			if (paper == null || paper.kind() != TradeRow.Kind.BUY || paper.price() != 24) return "paper row is " + paper;
+			return null;
+		});
+		ctx.takeScreenshot("villagertradeinfo-all-trades");
+		ctx.runOnClient(mc -> screen.setFilter(TradeFilter.NONE.withProfession("minecraft:toolsmith")));
+		ctx.waitTicks(2);
+		check("profession filter", () -> rows(ctx, screen).size() == 1 ? null : "toolsmith filter left " + rows(ctx, screen).size() + " rows");
+	}
+
+	private void radiusChangeRescans(ClientGameTestContext ctx) {
+		TradeScreen screen = open(ctx, 32);
+		check("radius 32 has three villagers", () -> ctx.computeOnClient(mc -> screen.snapshot().villagers().size()) == 3 ? null : "count is wrong");
+		ctx.runOnClient(mc -> screen.setRadius(80));
+		waitForRows(ctx);
+		check("changing the radius scans again", () -> {
+			int count = ctx.computeOnClient(mc -> screen.snapshot().villagers().size());
+			if (count != 4) return count + " villagers at radius 80, expected 4";
+			return VillagerTradeInfoClient.config().radius == 80 ? null : "the radius was not remembered";
+		});
+	}
+
+	private void emptyStateWithoutVillagers(ClientGameTestContext ctx, TestServerContext server) {
+		server.runCommand("tp @a 600.5 100 600.5");
+		ctx.waitTicks(40);
+		TradeScreen screen = open(ctx, 16);
+		check("empty state without villagers", () -> {
+			if (!rows(ctx, screen).isEmpty()) return rows(ctx, screen).size() + " rows without any villager";
+			String status = ctx.computeOnClient(mc -> screen.statusKey());
+			return "villagertradeinfo.status.no_villagers".equals(status) ? null : "status is " + status;
+		});
+		ctx.takeScreenshot("villagertradeinfo-empty");
+		ctx.runOnClient(mc -> mc.setScreen(null));
+		server.runCommand("tp @a 0.5 100 0.5 0 0");
+		ctx.waitTicks(40);
+	}
+
+	private void starIsSavedForThisWorld(ClientGameTestContext ctx) {
+		TradeScreen screen = open(ctx, 32);
+		ctx.runOnClient(mc -> screen.toggleMark("enchantment:minecraft:mending"));
+		ctx.waitTicks(2);
+		check("a star marks the row", () -> row(rows(ctx, screen), "enchantment:minecraft:mending").marked() ? null : "row is not marked");
+		ctx.runOnClient(mc -> screen.setFilter(TradeFilter.NONE.withMarkedOnly(true)));
+		ctx.waitTicks(2);
+		check("marked only", () -> rows(ctx, screen).size() == 1 ? null : rows(ctx, screen).size() + " rows");
+		ctx.runOnClient(mc -> mc.setScreen(null));
+		ctx.waitTicks(2);
+	}
+
+	private void starSurvivesClosingTheWorld(ClientGameTestContext ctx) {
+		TradeScreen screen = open(ctx, 32);
+		check("star survives closing the world", () -> {
+			TradeRow mending = row(rows(ctx, screen), "enchantment:minecraft:mending");
+			if (mending == null) return "no Mending row after reopening";
+			return mending.marked() ? null : "the star is gone";
+		});
+		ctx.runOnClient(mc -> {
+			screen.toggleMark("enchantment:minecraft:mending");
+			mc.setScreen(null);
+		});
+		ctx.waitTicks(2);
 	}
 
 	// ---------------------------------------------------------------- the village
@@ -95,7 +286,6 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 					new MerchantOffer(new ItemCost(Items.EMERALD, 17), new ItemStack(Items.DIAMOND_AXE), 3, 10, 0.2f)));
 			farLibrarian = spawnVillager(level, VillagerProfession.LIBRARIAN, 60.5, 100, 0.5, offers(
 					book(level, 15, Enchantments.EFFICIENCY, 4, 0)));
-			freshLibrarian = spawnVillager(level, VillagerProfession.LIBRARIAN, 0.5, 100, -5.5, null);
 		});
 	}
 
@@ -138,7 +328,7 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 		TradeSnapshot near = scan(ctx, 32);
 		check("snapshot contains villagers in radius only", () -> {
 			if (find(near, farLibrarian) != null) return "the librarian 60 blocks away is in a 32-block scan";
-			for (UUID id : new UUID[] {mendingLibrarian, efficiencyLibrarian, toolsmith, freshLibrarian}) {
+			for (UUID id : new UUID[] {mendingLibrarian, efficiencyLibrarian, toolsmith}) {
 				if (find(near, id) == null) return "a villager within 32 blocks is missing";
 			}
 			if (Math.abs(near.playerX() - 0.5) > 0.01 || Math.abs(near.playerY() - 100) > 0.01) return "player position is " + near.playerX() + "," + near.playerY();
@@ -264,6 +454,8 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 
 	/** A villager nobody opened gets its trades fixed by the scan, as by opening it, but is not locked. */
 	private void unopenedVillagerCanStillBeRerolled(ClientGameTestContext ctx, TestServerContext server) {
+		freshLibrarian = server.computeOnServer(srv -> spawnVillager(srv.overworld(), VillagerProfession.LIBRARIAN, 0.5, 100, -5.5, null));
+		ctx.waitTicks(5);
 		TradeSnapshot s = scan(ctx, 32);
 		check("an unopened villager shows its trades", () -> find(s, freshLibrarian).trades().isEmpty() ? "no trades for the fresh librarian" : null);
 		check("an unopened villager is not locked by the scan", () -> server.computeOnServer(srv -> {
