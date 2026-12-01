@@ -1,12 +1,347 @@
 package io.github.mgjuhler.villagertradeinfo.gametest;
 
+import io.github.mgjuhler.villagertradeinfo.VillagerTradeInfoClient;
+import io.github.mgjuhler.villagertradeinfo.core.PriceCalculator;
+import io.github.mgjuhler.villagertradeinfo.core.model.EnchantInfo;
+import io.github.mgjuhler.villagertradeinfo.core.model.TradeInfo;
+import io.github.mgjuhler.villagertradeinfo.core.model.TradeSnapshot;
+import io.github.mgjuhler.villagertradeinfo.core.model.VillagerInfo;
+import io.github.mgjuhler.villagertradeinfo.source.SingleplayerTradeSource;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.gossip.GossipType;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-/** Placeholder until Task 6; proves the client boots with the mod. */
+/** Automated in-game checks: a real client and integrated server run the mod end to end. */
 public class VillagerTradeInfoGameTest implements FabricClientGameTest {
+	private static final Logger LOG = LoggerFactory.getLogger("villagertradeinfo-gametest");
+
+	// The village built for the tests, around the player at 0.5 100 0.5.
+	private UUID mendingLibrarian;   // Mending I for 12 emeralds + book, and buys 24 paper
+	private UUID efficiencyLibrarian; // Efficiency V for 40, Unbreaking III for 9 with demand
+	private UUID toolsmith;          // diamond axe for 17 emeralds
+	private UUID farLibrarian;       // 60 blocks away: Efficiency IV for 15
+	private UUID freshLibrarian;     // never opened, no trades fixed yet
+
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
-		ctx.waitTicks(20);
+		try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+			TestServerContext server = sp.getServer();
+			server.runCommand("gamemode creative @a");
+			server.runCommand("difficulty peaceful");
+			server.runCommand("tp @a 0.5 100 0.5 0 0");
+			ctx.waitTicks(40);
+			server.runCommand("setblock 0 99 0 minecraft:stone");
+			server.runCommand("tp @a 0.5 100 0.5 0 0");
+			ctx.waitTicks(10);
+			buildVillage(server);
+			ctx.waitTicks(10);
+
+			snapshotContainsVillagersInRadiusOnly(ctx);
+			snapshotCarriesEnchantmentLevelAndCosts(ctx);
+			tradeableEnchantmentsListed(ctx);
+			priceMatchesTheMerchantScreen(ctx, server);
+			scanDoesNotChangeTheVillager(ctx, server);
+			unopenedVillagerCanStillBeRerolled(ctx, server);
+			wanderingTraderIncludedUnlessDisabled(ctx, server);
+
+			LOG.info("All VillagerTradeInfo client gametests passed");
+		}
+	}
+
+	// ---------------------------------------------------------------- the village
+
+	private void buildVillage(TestServerContext server) {
+		server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			mendingLibrarian = spawnVillager(level, VillagerProfession.LIBRARIAN, 3.5, 100, 0.5, offers(
+					book(level, 12, Enchantments.MENDING, 1, 0),
+					new MerchantOffer(new ItemCost(Items.PAPER, 24), new ItemStack(Items.EMERALD), 16, 2, 0.05f)));
+			efficiencyLibrarian = spawnVillager(level, VillagerProfession.LIBRARIAN, -4.5, 100, 2.5, offers(
+					book(level, 40, Enchantments.EFFICIENCY, 5, 0),
+					book(level, 9, Enchantments.UNBREAKING, 3, 6)));
+			toolsmith = spawnVillager(level, VillagerProfession.TOOLSMITH, 0.5, 100, 6.5, offers(
+					new MerchantOffer(new ItemCost(Items.EMERALD, 17), new ItemStack(Items.DIAMOND_AXE), 3, 10, 0.2f)));
+			farLibrarian = spawnVillager(level, VillagerProfession.LIBRARIAN, 60.5, 100, 0.5, offers(
+					book(level, 15, Enchantments.EFFICIENCY, 4, 0)));
+			freshLibrarian = spawnVillager(level, VillagerProfession.LIBRARIAN, 0.5, 100, -5.5, null);
+		});
+	}
+
+	private static MerchantOffers offers(MerchantOffer... list) {
+		MerchantOffers offers = new MerchantOffers();
+		for (MerchantOffer o : list) {
+			offers.add(o);
+		}
+		return offers;
+	}
+
+	/** An enchanted book for {@code price} emeralds and a book, with the given demand. */
+	private static MerchantOffer book(ServerLevel level, int price, ResourceKey<Enchantment> enchantment, int enchantmentLevel, int demand) {
+		Holder<Enchantment> holder = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment);
+		ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+		enchantments.set(holder, enchantmentLevel);
+		ItemStack stack = new ItemStack(Items.ENCHANTED_BOOK);
+		stack.set(DataComponents.STORED_ENCHANTMENTS, enchantments.toImmutable());
+		return new MerchantOffer(new ItemCost(Items.EMERALD, price), Optional.of(new ItemCost(Items.BOOK)), stack, 0, 12, 1, 0.2f, demand);
+	}
+
+	/** @param offers fixed trades, or null to leave the villager as one that was never opened */
+	private static UUID spawnVillager(ServerLevel level, ResourceKey<VillagerProfession> profession, double x, double y, double z, MerchantOffers offers) {
+		Villager villager = EntityType.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+		villager.setPos(x, y, z);
+		villager.setNoAi(true);
+		villager.setInvulnerable(true);
+		villager.setPersistenceRequired();
+		villager.setVillagerData(villager.getVillagerData().withProfession(level.registryAccess(), profession));
+		if (offers != null) {
+			villager.setOffers(offers);
+		}
+		level.addFreshEntity(villager);
+		return villager.getUUID();
+	}
+
+	// ---------------------------------------------------------------- scenarios
+
+	private void snapshotContainsVillagersInRadiusOnly(ClientGameTestContext ctx) {
+		TradeSnapshot near = scan(ctx, 32);
+		check("snapshot contains villagers in radius only", () -> {
+			if (find(near, farLibrarian) != null) return "the librarian 60 blocks away is in a 32-block scan";
+			for (UUID id : new UUID[] {mendingLibrarian, efficiencyLibrarian, toolsmith, freshLibrarian}) {
+				if (find(near, id) == null) return "a villager within 32 blocks is missing";
+			}
+			if (Math.abs(near.playerX() - 0.5) > 0.01 || Math.abs(near.playerY() - 100) > 0.01) return "player position is " + near.playerX() + "," + near.playerY();
+			return null;
+		});
+		TradeSnapshot wide = scan(ctx, 80);
+		check("a wider radius finds the far villager", () -> find(wide, farLibrarian) == null ? "still missing at radius 80" : null);
+	}
+
+	private void snapshotCarriesEnchantmentLevelAndCosts(ClientGameTestContext ctx) {
+		TradeSnapshot s = scan(ctx, 32);
+		check("snapshot carries enchantment, level and costs", () -> {
+			VillagerInfo v = find(s, mendingLibrarian);
+			if (!"minecraft:librarian".equals(v.professionId())) return "profession id is " + v.professionId();
+			if (v.professionName().isBlank()) return "profession name is empty";
+			if (v.wandering()) return "a villager is flagged as wandering trader";
+			if (Math.abs(v.x() - 3.5) > 0.01 || Math.abs(v.z() - 0.5) > 0.01) return "position is " + v.x() + "," + v.z();
+			if (v.trades().size() != 2) return v.trades().size() + " trades, expected 2";
+			TradeInfo book = v.trades().get(0);
+			if (!"minecraft:emerald".equals(book.costA().id()) || book.baseCostA() != 12) return "first payment is " + book.baseCostA() + " " + book.costA().id();
+			if (book.costB() == null || !"minecraft:book".equals(book.costB().id()) || book.costBCount() != 1) return "second payment is wrong";
+			if (!"minecraft:enchanted_book".equals(book.result().id())) return "result is " + book.result().id();
+			if (book.bookEnchantments().size() != 1) return book.bookEnchantments().size() + " enchantments";
+			var e = book.bookEnchantments().get(0);
+			if (!"minecraft:mending".equals(e.id()) || e.level() != 1 || e.maxLevel() != 1 || e.name().isBlank()) return "enchantment is " + e;
+			if (book.maxUses() != 12 || book.uses() != 0 || book.costAMaxStack() != 64) return "stock numbers are wrong: " + book;
+			TradeInfo paper = v.trades().get(1);
+			if (!"minecraft:paper".equals(paper.costA().id()) || paper.baseCostA() != 24 || paper.costB() != null) return "paper trade is " + paper;
+			if (!"minecraft:emerald".equals(paper.result().id()) || !paper.bookEnchantments().isEmpty()) return "paper trade result is wrong";
+			TradeInfo efficiency = find(s, efficiencyLibrarian).trades().get(0);
+			if (efficiency.bookEnchantments().get(0).level() != 5 || efficiency.bookEnchantments().get(0).maxLevel() != 5) return "Efficiency V is " + efficiency.bookEnchantments();
+			if (find(s, efficiencyLibrarian).trades().get(1).demand() != 6) return "demand was not carried over";
+			return null;
+		});
+	}
+
+	private void tradeableEnchantmentsListed(ClientGameTestContext ctx) {
+		TradeSnapshot s = scan(ctx, 32);
+		check("tradeable enchantments are listed", () -> {
+			List<String> ids = s.tradeableEnchantments().stream().map(EnchantInfo::id).toList();
+			if (!ids.contains("minecraft:mending") || !ids.contains("minecraft:efficiency")) return "mending or efficiency missing from " + ids;
+			if (ids.contains("minecraft:swift_sneak")) return "swift sneak is listed although villagers never sell it";
+			EnchantInfo efficiency = s.tradeableEnchantments().stream().filter(e -> e.id().equals("minecraft:efficiency")).findFirst().orElseThrow();
+			if (efficiency.maxLevel() != 5 || efficiency.name().isBlank()) return "efficiency is " + efficiency;
+			return null;
+		});
+	}
+
+	/** The price shown must be the price in the villager's own trading window, whatever the player's standing is. */
+	private void priceMatchesTheMerchantScreen(ClientGameTestContext ctx, TestServerContext server) {
+		comparePrices(ctx, server, "price matches the merchant screen (plain)");
+
+		server.runOnServer(s -> {
+			ServerPlayer player = player(s);
+			villager(s, efficiencyLibrarian).getGossips().add(player.getUUID(), GossipType.MAJOR_POSITIVE, 20);
+			villager(s, mendingLibrarian).getGossips().add(player.getUUID(), GossipType.MINOR_NEGATIVE, 25);
+		});
+		comparePrices(ctx, server, "price matches the merchant screen (reputation)");
+		check("reputation really changed a price", () -> {
+			TradeInfo efficiency = find(scan(ctx, 32), efficiencyLibrarian).trades().get(0);
+			return PriceCalculator.price(efficiency) < 40 ? null : "Efficiency V still costs " + PriceCalculator.price(efficiency);
+		});
+
+		server.runCommand("effect give @a minecraft:hero_of_the_village 600 2 true");
+		ctx.waitTicks(5);
+		comparePrices(ctx, server, "price matches the merchant screen (hero of the village)");
+		check("hero of the village is in the snapshot", () -> {
+			int hero = find(scan(ctx, 32), toolsmith).trades().get(0).heroLevel();
+			return hero == 2 ? null : "hero level is " + hero + ", expected 2";
+		});
+		server.runCommand("effect clear @a");
+		ctx.waitTicks(5);
+	}
+
+	private void comparePrices(ClientGameTestContext ctx, TestServerContext server, String name) {
+		TradeSnapshot s = scan(ctx, 32);
+		for (UUID id : new UUID[] {mendingLibrarian, efficiencyLibrarian, toolsmith}) {
+			List<Integer> real = server.computeOnServer(srv -> {
+				ServerPlayer player = player(srv);
+				Villager villager = villager(srv, id);
+				villager.mobInteract(player, InteractionHand.MAIN_HAND);
+				List<Integer> costs = new ArrayList<>();
+				if (player.containerMenu instanceof MerchantMenu menu) {
+					for (MerchantOffer offer : menu.getOffers()) {
+						costs.add(offer.getCostA().getCount());
+					}
+				}
+				player.closeContainer();
+				return costs;
+			});
+			ctx.waitTicks(3);
+			List<Integer> shown = find(s, id).trades().stream().map(PriceCalculator::price).toList();
+			check(name + " for " + find(s, id).professionId(), () -> {
+				if (real.isEmpty()) return "the trading window did not open";
+				return real.equals(shown) ? null : "the game asks " + real + " but the mod shows " + shown;
+			});
+		}
+	}
+
+	/** Scanning may read, never change: stock, demand, reputation and trading state stay as they were. */
+	private void scanDoesNotChangeTheVillager(ClientGameTestContext ctx, TestServerContext server) {
+		String before = server.computeOnServer(this::fingerprint);
+		scan(ctx, 80);
+		scan(ctx, 80);
+		ctx.waitTicks(5);
+		String after = server.computeOnServer(this::fingerprint);
+		check("scan does not change the villagers", () -> before.equals(after) ? null : "before: " + before + " after: " + after);
+	}
+
+	private String fingerprint(MinecraftServer s) {
+		StringBuilder sb = new StringBuilder();
+		ServerPlayer player = player(s);
+		for (UUID id : new UUID[] {mendingLibrarian, efficiencyLibrarian, toolsmith, farLibrarian}) {
+			Villager v = villager(s, id);
+			sb.append(v.isTrading()).append('/').append(v.getPlayerReputation(player)).append('/').append(v.getVillagerXp()).append('/');
+			for (MerchantOffer o : v.getOffers()) {
+				sb.append(o.getUses()).append(',').append(o.getDemand()).append(',').append(o.getSpecialPriceDiff()).append(';');
+			}
+			sb.append(' ');
+		}
+		return sb.toString();
+	}
+
+	/** A villager nobody opened gets its trades fixed by the scan, as by opening it, but is not locked. */
+	private void unopenedVillagerCanStillBeRerolled(ClientGameTestContext ctx, TestServerContext server) {
+		TradeSnapshot s = scan(ctx, 32);
+		check("an unopened villager shows its trades", () -> find(s, freshLibrarian).trades().isEmpty() ? "no trades for the fresh librarian" : null);
+		check("an unopened villager is not locked by the scan", () -> server.computeOnServer(srv -> {
+			Villager v = villager(srv, freshLibrarian);
+			// The game lets a villager take a new profession (and new trades) while it has no experience.
+			if (v.getVillagerXp() != 0) return "villager experience is " + v.getVillagerXp();
+			for (MerchantOffer o : v.getOffers()) {
+				if (o.getUses() != 0) return "a trade was used";
+			}
+			return v.isTrading() ? "the villager is left in trading state" : null;
+		}));
+	}
+
+	private void wanderingTraderIncludedUnlessDisabled(ClientGameTestContext ctx, TestServerContext server) {
+		UUID trader = server.computeOnServer(s -> {
+			WanderingTrader t = EntityType.WANDERING_TRADER.create(s.overworld(), EntitySpawnReason.COMMAND);
+			t.setPos(-2.5, 100, -3.5);
+			t.setNoAi(true);
+			t.setInvulnerable(true);
+			s.overworld().addFreshEntity(t);
+			return t.getUUID();
+		});
+		ctx.waitTicks(5);
+		TradeSnapshot with = scan(ctx, 32);
+		check("wandering trader is included", () -> {
+			VillagerInfo v = find(with, trader);
+			if (v == null) return "the wandering trader is missing";
+			if (!v.wandering() || v.trades().isEmpty() || v.professionName().isBlank()) return "wandering trader is " + v;
+			return null;
+		});
+		VillagerTradeInfoClient.config().showWanderingTraders = false;
+		try {
+			TradeSnapshot without = scan(ctx, 32);
+			check("wandering trader can be switched off", () -> find(without, trader) == null ? null : "still listed");
+		} finally {
+			VillagerTradeInfoClient.config().showWanderingTraders = true;
+		}
+	}
+
+	// ---------------------------------------------------------------- helpers
+
+	private static TradeSnapshot scan(ClientGameTestContext ctx, int radius) {
+		// In the test harness the server only runs while the test lets the game tick, so tick while waiting.
+		var future = ctx.computeOnClient(mc -> new SingleplayerTradeSource().scan(radius));
+		for (int waited = 0; !future.isDone(); waited++) {
+			if (waited > 200) {
+				throw new AssertionError("scan did not answer within 200 ticks");
+			}
+			ctx.waitTick();
+		}
+		try {
+			return future.get(1, TimeUnit.SECONDS);
+		} catch (Exception e) {
+			throw new AssertionError("scan failed", e);
+		}
+	}
+
+	private static VillagerInfo find(TradeSnapshot s, UUID id) {
+		return s.villagers().stream().filter(v -> v.id().equals(id)).findFirst().orElse(null);
+	}
+
+	private static ServerPlayer player(MinecraftServer server) {
+		return server.getPlayerList().getPlayers().get(0);
+	}
+
+	private static Villager villager(MinecraftServer server, UUID id) {
+		return (Villager) server.overworld().getEntity(id);
+	}
+
+	private interface Check {
+		String run();
+	}
+
+	private static void check(String name, Check check) {
+		String error = check.run();
+		if (error != null) {
+			throw new AssertionError(name + ": " + error);
+		}
+		LOG.info("PASS: {}", name);
 	}
 }
