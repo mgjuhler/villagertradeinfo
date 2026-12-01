@@ -1,71 +1,57 @@
 # VillagerTradeInfo
 
-Fabric-klientmod til Minecraft, der viser alle handler hos villagers omkring dig på én skærm. Du kan søge, filtrere, se et kartotek over fortryllelsesbøger med dine egne markeringer, og blive ledt hen til den villager, der sælger det, du har valgt.
+A Fabric client mod for Minecraft that shows every trade of the villagers around you on one screen. Search, filter, keep a catalogue of enchanted books with your own marks, and get guided to the villager that sells what you picked.
 
-Understøtter Minecraft **26.1 – 26.1.2** i **singleplayer**. Kræver [Fabric API](https://modrinth.com/mod/fabric-api) og [Cloth Config](https://modrinth.com/mod/cloth-config). [Mod Menu](https://modrinth.com/mod/modmenu) er valgfri og giver adgang til indstillingerne.
+Supports Minecraft **26.1 – 26.1.2** in **singleplayer**. Requires [Fabric API](https://modrinth.com/mod/fabric-api) and [Cloth Config](https://modrinth.com/mod/cloth-config). [Mod Menu](https://modrinth.com/mod/modmenu) is optional and gives access to the settings.
 
-## Sådan bruger du den
+## How to use it
 
-Tryk **K** (kan ændres under Indstillinger → Styring). Skærmen scanner villagers inden for radius og viser dem.
+Press **K** (can be changed under Options → Controls). The screen scans the villagers within the radius and lists them.
 
-### To faner
+### Two tabs
 
-- **Bøger** er kartoteket: én linje pr. fortryllelse, villagers kan sælge, med den bedste handel blandt dine villagers. Bedst betyder på lager, så højeste niveau, så laveste pris, så nærmest. Fortryllelser, ingen sælger, står der også. Sælger flere villagers den samme, kan linjen foldes ud.
-- **Alle handler** viser hver handel hos alle villagers og omvandrende handlende i radius, også det, de køber.
+- **Books** is the catalogue: one line per enchantment villagers can sell, with the best offer among your villagers. Best means in stock, then highest level, then lowest price, then nearest. Enchantments nobody sells are listed too. When several villagers sell the same one, the line can be expanded.
+- **All trades** lists every trade of every villager and wandering trader in range, including what they buy.
 
-### Søgning og filtre
+### Search and filters
 
-- **Søg** finder på navn og på spillets engelske id, så "mending" virker, selv om spillet står på dansk. På fanen Alle handler søger den også i betalingen og i erhvervet, så "librarian" finder bibliotekarerne.
-- **★ Markerede** viser kun det, du har sat stjerne på. Klik på stjernen yderst til venstre på en linje for at markere. Markeringerne gemmes pr. verden.
-- **Kun maks-niveau** viser kun bøger på fortryllelsens højeste niveau.
-- **Kan købes nu** skjuler udsolgte handler og bøger, ingen sælger.
-- **Maks pris** er en grænse i smaragder.
-- **Erhverv** findes på fanen Alle handler.
+- **Search** matches the name and the game's English id, so "mending" works whatever language your game is in. On the All trades tab it also searches the payment and the profession, so "librarian" finds your librarians.
+- **★ Marked** shows only what you starred. Click the star at the far left of a line to mark it. Marks are saved per world.
+- **Top level only** shows only books at the enchantment's highest level.
+- **Can be bought now** hides sold-out trades and books nobody sells.
+- **Max price** is a limit in emeralds.
+- **Profession** is on the All trades tab.
 
-Filtrene kan kombineres. De huskes, mens spillet kører, men nulstilles, når du starter spillet igen.
+Filters can be combined. They are kept while the game runs and reset when you restart it.
 
-### Prisen
+### The price
 
-Prisen er den, du selv får i villagerens handelsvindue lige nu: med rabat efter helbredelse, med Hero of the Village og med den aktuelle efterspørgsel. Udsolgte handler vises gennemstreget.
+The price is what you would pay in the villager's own trading window right now: with the discount from curing, with Hero of the Village and with the current demand. Sold-out trades are struck through.
 
-### Vejvisning
+### Guide
 
-Klik på en linje. Skærmen lukker, villageren får et omrids, der kan ses gennem vægge, og øverst på skærmen står, hvad du er på vej efter, afstanden og en pil. Vejvisningen slutter, når du åbner villageren. Du kan også sætte en tast til "Stop vejvisning".
+Click a line. The screen closes, the villager gets an outline you can see through walls, and the top of the screen shows what you are after, the distance and an arrow. The guide ends when you open the villager. You can also bind a key to "Stop the guide".
 
-## Godt at vide
+## Good to know
 
-- En villager, der aldrig har været åbnet, får først fastlagt sine handler, når nogen kigger. Scanningen kigger for dig. Det låser dem ikke: handlerne låses stadig først, når du handler første gang, så du kan fortsat bytte arbejdsblokken ud for at få nye.
-- Scanningen ændrer ellers intet hos villagers: ikke lager, ikke efterspørgsel og ikke dit omdømme.
-- Kun villagers, spillet har indlæst omkring dig, kan findes. En stor radius giver ikke flere end dem.
-- Modden virker ikke på servere endnu. Dér viser skærmen "Virker kun i singleplayer".
+- A villager that has never been opened only gets its trades fixed when someone looks. The scan looks for you. It does not lock them: trades are still only locked when you trade the first time, so you can keep swapping the job block to reroll.
+- Otherwise the scan changes nothing for the villagers: not stock, not demand and not your reputation.
+- Only villagers the game has loaded around you can be found. A large radius does not find more than those.
+- The mod does not work on servers yet. There the screen shows "Works in singleplayer only".
 
-## Indstillinger
+## Settings
 
-Mod Menu → VillagerTradeInfo, eller filen `config/villagertradeinfo/config.json`: radius, hvilken fane skærmen åbner på, om omvandrende handlende skal med, og om omrids og pil skal vises. Markeringerne ligger i `config/villagertradeinfo/marks.json`.
+Mod Menu → VillagerTradeInfo, or the file `config/villagertradeinfo/config.json`: radius, which tab the screen opens on, whether wandering traders are included, and whether the outline and the arrow are shown. Marks are stored in `config/villagertradeinfo/marks.json`.
 
-## Byg selv
+## Building
 
-Kræver JDK 25.
+Requires JDK 25.
 
 ```
-gradlew build              # jar i build/libs + enhedstests
-gradlew runClientGameTest  # automatiske in-game-tests
+gradlew build              # jar in build/libs + unit tests
+gradlew runClientGameTest  # automated in-game tests
 ```
 
-## Licens
+## License
 
 MIT.
-
----
-
-## English
-
-VillagerTradeInfo is a client-side Fabric mod that shows every trade of the villagers around you on one screen. Press **K**.
-
-- **Books** is a catalogue of the enchanted books villagers can sell, with the best offer among your villagers for each, including the ones nobody sells.
-- **All trades** lists every trade of every villager and wandering trader in range.
-- Search by name or by the game's English id. Filters: marked, top level only, can be bought now, max price, profession. They combine.
-- The price is the one you get in the villager's own trading window right now.
-- Click a line to be led to that villager: an outline visible through walls, and an arrow with the distance on screen.
-
-Singleplayer only for now. Requires Fabric API and Cloth Config; Mod Menu is optional. Scanning a villager that was never opened makes the game fix its trades, as opening it would; it does not lock them.
