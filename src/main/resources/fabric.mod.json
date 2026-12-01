@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "villagertradeinfo",
+	"version": "${version}",
+	"name": "VillagerTradeInfo",
+	"description": "One screen with every trade of the villagers around you: search, filters, a catalogue of enchanted books with your own marks, and a guide to the villager that sells what you picked.",
+	"authors": ["Mads Juhler (mgjuhler)"],
+	"contact": {
+		"sources": "https://github.com/mgjuhler/villagertradeinfo"
+	},
+	"license": "MIT",
+	"icon": "assets/villagertradeinfo/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["io.github.mgjuhler.villagertradeinfo.VillagerTradeInfoClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.1",
+		"java": ">=25",
+		"fabric-api": "*",
+		"cloth-config": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}

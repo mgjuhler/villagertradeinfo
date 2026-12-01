@@ -1,0 +1,13 @@
+{
+	"schemaVersion": 1,
+	"id": "villagertradeinfo-gametest",
+	"version": "1.0.0",
+	"name": "VillagerTradeInfo Client Gametests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": ["io.github.mgjuhler.villagertradeinfo.gametest.VillagerTradeInfoGameTest"]
+	},
+	"depends": {
+		"villagertradeinfo": "*"
+	}
+}
