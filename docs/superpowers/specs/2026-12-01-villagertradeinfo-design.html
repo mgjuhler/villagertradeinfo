@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VillagerTradeInfo – designdokument</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#1c2430; --muted:#5d6b7d; --line:#dde3ec;
+    --blue:#1b5e9c; --blue-soft:#eaf2fa; --green:#1f7a4d; --green-soft:#e8f5ee;
+    --amber:#9a6a00; --amber-soft:#fdf3dc; --red:#a32a2a; --red-soft:#fbeaea;
+    --mono:'Cascadia Mono',Consolas,'DejaVu Sans Mono',monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.6 -apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 20px 80px}
+  header.top{background:linear-gradient(135deg,#123b63,#1b5e9c);color:#fff;border-radius:12px;
+       padding:28px 32px;margin-bottom:26px;box-shadow:0 4px 18px rgba(18,59,99,.22)}
+  header.top h1{margin:0 0 6px;font-size:1.85rem;letter-spacing:-.3px}
+  header.top .sub{opacity:.88;font-size:.98rem}
+  header.top .meta{margin-top:14px;font-size:.82rem;opacity:.78}
+  a,a:hover,a:focus,a:visited{text-decoration:none}
+  a{color:var(--blue)}
+  h2{font-size:1.28rem;margin:34px 0 12px;padding-bottom:7px;border-bottom:2px solid var(--line)}
+  h3{font-size:1.04rem;margin:22px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin:14px 0;
+        box-shadow:0 1px 3px rgba(20,35,60,.05)}
+  .card>h3:first-child{margin-top:4px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .tbl{overflow-x:auto;margin:12px 0}
+  table{width:100%;border-collapse:collapse;margin:0;font-size:.86rem;background:#fff}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#eef2f7;font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  tr:last-child td{border-bottom:none}
+  code,kbd{font-family:var(--mono);font-size:.88em;background:#eef2f7;padding:1px 5px;border-radius:4px}
+  pre{background:#1e2733;color:#e6edf5;padding:14px 16px;border-radius:8px;overflow-x:auto;font-family:var(--mono);font-size:.84rem;line-height:1.55}
+  pre code{background:none;color:inherit;padding:0}
+  .tag{display:inline-block;font-size:.74rem;font-weight:600;padding:2px 9px;border-radius:20px;letter-spacing:.3px}
+  .t-blue{background:var(--blue-soft);color:var(--blue)}
+  .t-green{background:var(--green-soft);color:var(--green)}
+  .t-amber{background:var(--amber-soft);color:var(--amber)}
+  .note{border-left:4px solid var(--blue);background:var(--blue-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .warn{border-left:4px solid var(--amber);background:var(--amber-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .good{border-left:4px solid var(--green);background:var(--green-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  ul,ol{padding-left:22px} li{margin:5px 0}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 22px;margin:14px 0 26px;
+        box-shadow:0 1px 3px rgba(20,35,60,.05)}
+  nav.toc ol{margin:0;padding-left:22px;columns:2;column-gap:32px}
+  nav.toc li{margin:3px 0;break-inside:avoid;font-size:.94rem}
+  .muted{color:var(--muted);font-size:.9rem}
+  footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.84rem}
+  @media (max-width:700px){nav.toc ol{columns:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>VillagerTradeInfo – designdokument</h1>
+  <div class="sub">Fabric-klientmod der viser, hvad villagers i nærheden sælger og til hvilken pris, med søgning, filtre, et kartotek over fortryllelsesbøger og vejvisning hen til den rigtige villager</div>
+  <div class="meta">01-12-2026 · status: klar til godkendelse · repo <code>C:\dev\villagertradeinfo</code> (GitHub <code>mgjuhler/villagertradeinfo</code>, MIT)</div>
+</header>
+
+<nav class="toc"><ol>
+  <li><a href="#hvorfor">Hvorfor</a></li>
+  <li><a href="#maal">Mål, ikke-mål og anti-mål</a></li>
+  <li><a href="#rammer">Rammer</a></li>
+  <li><a href="#tilgange">Tilgange, der blev overvejet</a></li>
+  <li><a href="#skaerm">Skærmen</a></li>
+  <li><a href="#data">Hvor tallene kommer fra</a></li>
+  <li><a href="#vej">Vejvisning</a></li>
+  <li><a href="#indstillinger">Taster, indstillinger og gemte data</a></li>
+  <li><a href="#arkitektur">Arkitektur</a></li>
+  <li><a href="#test">Test</a></li>
+  <li><a href="#udgivelse">Udgivelse og fase 2</a></li>
+  <li><a href="#bygger">Overladt til byggeren</a></li>
+  <li><a href="#beslutninger">Beslutninger truffet undervejs</a></li>
+</ol></nav>
+
+<h2 id="hvorfor">1. Hvorfor</h2>
+<div class="card">
+<p>Mads har mange villagers og bruger meget tid på at åbne dem én for én for at finde den, der sælger en bestemt fortryllelsesbog. Han vil i stedet kunne se alle handler inden for en radius på én skærm, søge og filtrere, have et kartotek over alle fortryllelsesbøger med markering af dem, han er på jagt efter, og blive ledt hen til den villager, der har bogen.</p>
+<p>Trading Post (Fuzs, knap 10 mio. downloads) løser en del af det ved at tilføje en blok, hvor man handler med alle villagers i nærheden. Den er nævnt for Mads og ikke valgt: den tilføjer indhold til spillet, har intet kartotek og viser ikke vej.</p>
+</div>
+
+<h2 id="maal">2. Mål, ikke-mål og anti-mål</h2>
+<div class="grid">
+<div class="card"><h3>Mål</h3>
+<ul>
+  <li>Én skærm, åbnet med en tast, der viser alle handler hos villagers inden for en valgfri radius, med prisen som den gælder for spilleren lige nu.</li>
+  <li>Søgning på navn og et eller flere filtre, der kan kombineres.</li>
+  <li>Et kartotek over fortryllelsesbøger: hver fortryllelse med den bedste handel blandt villagers i radius, også dem ingen sælger.</li>
+  <li>Egne markeringer (stjerne) på det, man jagter. Gemmes pr. verden.</li>
+  <li>Vælg en linje, og bliv ledt hen til den villager.</li>
+  <li>Virker i singleplayer som første udgave, på Minecraft 26.1.2.</li>
+</ul></div>
+<div class="card"><h3>Ikke-mål (første udgave)</h3>
+<ul>
+  <li>Servere. Oversigten er bygget, så en serverkilde kan komme til senere (afsnit 11), men den bygges ikke nu.</li>
+  <li>Ingen automatisk handel, ingen automatisk genrulning af handler, ingen fjernhandel.</li>
+  <li>Ingen nye blokke, ting eller opskrifter. Det er en ren klientmod.</li>
+  <li>Ingen Xaero-waypoints i første udgave.</li>
+  <li>Villagers uden for det, spillet har indlæst, kan ikke ses.</li>
+</ul></div>
+<div class="card"><h3>Anti-mål (ville gøre den mislykket)</h3>
+<ul>
+  <li>Prisen på skærmen afviger fra prisen i villagerens eget handelsvindue.</li>
+  <li>Scanningen ændrer noget, spilleren ikke selv kunne have udløst ved at åbne villageren: låser handler, bruger lager, rører omdømme eller efterspørgsel.</li>
+  <li>Spillet hakker, når skærmen åbnes med et par hundrede villagers i radius.</li>
+  <li>Vejvisningen peger på den forkerte villager.</li>
+</ul></div>
+</div>
+
+<h2 id="rammer">3. Rammer</h2>
+<div class="card"><ul>
+  <li><strong>Minecraft 26.1.2 først</strong> (Mads' instans). Én jar pr. Minecraft-version med låst range, som AutoToolSwap og MapPregen.</li>
+  <li><strong>Ren klientmod</strong> (<code>"environment": "client"</code>). Samme toolchain som AutoToolSwap: Java 25, Gradle 9.5.1, fabric-loom 1.17-SNAPSHOT, Fabric Loader 0.19.3, Fabric API, Cloth Config (påkrævet), Mod Menu (valgfri).</li>
+  <li><strong>Licens:</strong> MIT. Ingen kode fra andre mods.</li>
+  <li><strong>Sprog:</strong> kode og commits på engelsk. Al tekst på skærmen findes på dansk og engelsk og følger spillets sprog. Navne på fortryllelser, ting og erhverv tages fra spillet selv, så de altid er oversat.</li>
+  <li><strong>Ingen små forklarende tekster</strong> på skærmen: ingen undertitler, hints eller noter. Tooltip på en linje er i orden.</li>
+  <li><strong>Udgivelse:</strong> GitHub-release og CurseForge via API-script som de andre mods. CurseForge-projektet oprettes af Mads.</li>
+</ul></div>
+
+<h2 id="tilgange">4. Tilgange, der blev overvejet</h2>
+<div class="tbl"><table>
+<tr><th>Tilgang</th><th>Hvad</th><th>Afvejning</th><th>Valg</th></tr>
+<tr><td>Brug Trading Post</td><td>Færdig mod: en blok, hvor man handler med alle villagers i nærheden.</td><td>Virker i dag, men tilføjer indhold, har intet kartotek, ingen markeringer og ingen vejvisning.</td><td><span class="tag t-amber">fravalgt</span></td></tr>
+<tr><td>Mod med serverdel</td><td>Serveren svarer på "hvilke handler er der i radius" over en pakke.</td><td>Ville også virke på en dedikeret server, men kun hvor modden er installeret på serveren. Ubrugelig på servere, Mads ikke styrer, og dobbelt så meget at vedligeholde.</td><td><span class="tag t-amber">fravalgt</span></td></tr>
+<tr><td><strong>Ren klientmod med udskiftelig datakilde</strong></td><td>I singleplayer læses handlerne direkte fra den indbyggede server. Skærm, filtre og vejvisning kender kun en datakilde, ikke hvor data kommer fra.</td><td>Intet at installere på en server. En kilde, der husker de villagers, man selv har åbnet, kan sættes på senere uden at røre resten.</td><td><span class="tag t-green">valgt (Mads 01-12: singleplayer først, servere gerne senere)</span></td></tr>
+</table></div>
+
+<h2 id="skaerm">5. Skærmen</h2>
+<div class="card">
+<p>Åbnes med en tast. Mads har set og godkendt denne skitse 01-12:</p>
+<pre>
+ Villager-handler                                        Radius: 64
+ Søg: [mending        ]   [Bøger] [Alle handler]
+ Filtre: [★ Markerede] [Kun maks-niveau] [Kan købes nu] [Maks pris: 20]
+
+ ★ Mending I         12 smaragder + bog    Bibliotekar    23 m
+   Unbreaking III     9 smaragder + bog    Bibliotekar    41 m
+ ★ Efficiency V      ingen sælger den
+   Diamantøkse       17 smaragder          Værktøjssmed   12 m
+</pre>
+
+<h3>To faner</h3>
+<ul>
+  <li><strong>Bøger</strong> (kartoteket, standard): én linje pr. fortryllelse, som villagers kan sælge. Det er spillets egen liste over handelsbare fortryllelser (så fx Swift Sneak ikke står der som evigt manglende), plus enhver fortryllelse, der faktisk blev fundet i en handel ved scanningen. Det sidste gør, at verdener med ændrede handler (datapacks eller eksperimentet "trade rebalance") aldrig mangler noget, der sælges. Mads' verden bruger standardhandlerne; "trade rebalance" er slået fra dér (tjekket 01-12). Linjen viser den bedste handel i radius: højeste niveau først, derefter laveste pris, derefter korteste afstand. Fortryllelser, ingen sælger, står der også. Sælger flere villagers samme fortryllelse, kan linjen foldes ud og vise dem alle.</li>
+  <li><strong>Alle handler</strong>: én linje pr. handel hos alle villagers og omvandrende handlende i radius, også det, de køber (fx papir for smaragder). Sorteret efter navn, derefter pris.</li>
+</ul>
+
+<h3>Søgning og filtre</h3>
+<ul>
+  <li><strong>Søg</strong> matcher navnet på det, der sælges eller betales med, og erhvervet, uden hensyn til store og små bogstaver. Der matches både på det viste navn og det engelske navn, så "mending" virker, selv om spillet står på dansk.</li>
+  <li><strong>★ Markerede</strong>: kun linjer med stjerne.</li>
+  <li><strong>Kun maks-niveau</strong>: kun bøger på fortryllelsens højeste niveau.</li>
+  <li><strong>Kan købes nu</strong>: skjuler udsolgte handler og fortryllelser, ingen sælger.</li>
+  <li><strong>Maks pris</strong>: et tal i smaragder. Tomt felt betyder ingen grænse.</li>
+  <li>På fanen Alle handler desuden et filter på <strong>erhverv</strong>.</li>
+  <li>Filtrene kombineres med "og". Søgetekst og filtre huskes, mens spillet kører, men gemmes ikke til næste gang.</li>
+</ul>
+
+<h3>Hvordan filtre og "bedste handel" spiller sammen</h3>
+<ul>
+  <li><strong>Filtrene virker først, så vælges den bedste.</strong> Koster Efficiency V 40 og Efficiency IV 15, og maks pris er 20, viser kartoteket Efficiency IV til 15. Den dyrere bog skjuler ikke den billigere.</li>
+  <li><strong>På lager går forud for udsolgt.</strong> En udsolgt handel kan kun stå som bedste, hvis ingen anden villager har bogen på lager.</li>
+  <li><strong>"Ingen sælger den"</strong> vises kun, når ingen villager i radius sælger fortryllelsen overhovedet. Er der handler, men filtrene sorterer dem alle fra, skjules linjen. Med "Kun maks-niveau" alene vises en fortryllelse, der kun sælges på lavere niveau, som "ingen sælger den", for det er det, man leder efter.</li>
+  <li><strong>"Kun maks-niveau" og bog-specifikke filtre</strong> rører kun bog-linjer. På fanen Alle handler står øvrige handler uændret.</li>
+  <li><strong>Maks pris</strong> gælder handler, der betales i smaragder. Handler med anden betaling påvirkes ikke.</li>
+</ul>
+
+<h3>Når villageren køber</h3>
+<p>En handel, hvor villageren køber noget for smaragder (fx 24 papir for 1 smaragd), har det, villageren vil have, som sit emne. Linjen hedder altså "Papir", sorteres og søges under P, og en stjerne på den gælder papir og ikke smaragder. Den vises som "sælg 24 papir for 1 smaragd". Maks pris gælder ikke disse linjer.</p>
+
+<h3>Hvad en linje viser</h3>
+<ul>
+  <li>Stjerne, som slås til og fra med et klik.</li>
+  <li>Det, der sælges, med niveau for bøger.</li>
+  <li>Prisen som den gælder nu: første og eventuel anden betaling. Udsolgte handler vises gennemstreget.</li>
+  <li>Erhverv og afstand i meter. Er villageren højere eller lavere end spilleren, vises en lille pil op eller ned ved afstanden.</li>
+  <li>Klik på linjen vælger villageren til vejvisning og lukker skærmen.</li>
+</ul>
+
+<h3>Øverst</h3>
+<p>Radius kan ændres direkte på skærmen og huskes. Ved siden af står antallet af villagers, der blev fundet, og en knap til at scanne igen.</p>
+</div>
+
+<h2 id="data">6. Hvor tallene kommer fra</h2>
+<div class="card">
+<h3>Scanning i singleplayer</h3>
+<p>Når skærmen åbnes, og når der trykkes på scan-knappen, beder klienten den indbyggede server om et øjebliksbillede. Det tages på serverens egen tråd og sendes tilbage som rene data, så skærmen aldrig rører serverens objekter. Billedet indeholder for hver villager og omvandrende handlende inden for radius af spilleren, i spillerens dimension: id, position, erhverv, niveau og alle handler med betaling, resultat, lager og de tal, prisen beregnes af.</p>
+<p>Villagers uden erhverv og nitwits har ingen handler og tælles ikke med.</p>
+
+<h3>Prisen</h3>
+<p>Prisen skal være den, spilleren ser i villagerens eget vindue. Spillet beregner den sådan (slået op i 26.1.2):</p>
+<pre>
+pris = grundpris + efterspørgselstillæg + personlig justering      begrænset til 1 … stakstørrelse
+
+efterspørgselstillæg = max(0, floor(grundpris · efterspørgsel · prismultiplikator))
+personlig justering  = − floor(omdømme · prismultiplikator)
+                       − max(1, floor((0,3 + 0,0625 · niveau) · grundpris))     kun med Hero of the Village
+</pre>
+<p>Omdømmet er spillerens omdømme hos netop den villager (rabat efter helbredelse, straf efter slag). Modden beregner prisen ud fra øjebliksbilledet og <strong>kalder ikke</strong> spillets egen metode, fordi den ændrer villagerens handler.</p>
+
+<h3>Hvad scanningen må og ikke må</h3>
+<div class="warn">En villager, der aldrig har været åbnet, får først fastlagt sine handler, når nogen spørger efter dem. Scanningen spørger, så handlerne fastlægges dér. Det er det samme, som sker, når spilleren åbner villageren. Handlerne låses ikke af det: de låses stadig først ved første handel, så katederet kan fortsat byttes ud for at rulle nye. Mads er orienteret 01-12.</div>
+<p>Derudover må scanningen intet ændre: ikke lager, ikke efterspørgsel, ikke omdømme, ikke hvem villageren handler med. En villager, der er i gang med at handle med spilleren, læses som den er.</p>
+
+<h3>Radius</h3>
+<p>Standard 64 blokke, kan sættes fra 8 til 256. Kun villagers, spillet har indlæst, kan findes, så en stor radius giver ikke flere, end der er indlæst omkring spilleren.</p>
+</div>
+
+<h2 id="vej">7. Vejvisning</h2>
+<div class="card">
+<ul>
+  <li>Når en linje vælges, bliver dens villager målet. Skærmen lukker.</li>
+  <li><strong>Villageren lyser op</strong> med omrids gennem vægge, kun for denne spiller og uden at ændre noget i verdenen.</li>
+  <li><strong>På skærmen</strong> vises, hvad man er på vej efter, en pil i retning af villageren og afstanden, med pil op eller ned ved højdeforskel:<br><code>Mending I · 23 m ↑</code></li>
+  <li>Villagers flytter sig. Pilen følger villageren, så længe klienten kan se den. Ellers peger den mod stedet fra seneste scanning.</li>
+  <li>Vejvisningen slutter, når spilleren åbner den villager, når der vælges et nyt mål, eller når tasten "Stop vejvisning" trykkes. Dør villageren eller forsvinder, slutter den med en besked.</li>
+  <li>Målet huskes ikke, når verdenen forlades.</li>
+</ul>
+</div>
+
+<h2 id="indstillinger">8. Taster, indstillinger og gemte data</h2>
+<div class="card">
+<div class="tbl"><table>
+<tr><th>Tast</th><th>Standard</th><th>Gør</th></tr>
+<tr><td>Åbn Villager-handler</td><td><kbd>V</kbd></td><td>Åbner skærmen og scanner.</td></tr>
+<tr><td>Stop vejvisning</td><td>ingen</td><td>Fjerner målet.</td></tr>
+</table></div>
+<div class="tbl"><table>
+<tr><th>Indstilling (Mod Menu)</th><th>Standard</th></tr>
+<tr><td>Radius (blokke)</td><td>64</td></tr>
+<tr><td>Fane ved åbning</td><td>Bøger</td></tr>
+<tr><td>Vis omvandrende handlende</td><td>til</td></tr>
+<tr><td>Omrids på målet</td><td>til</td></tr>
+<tr><td>Pil og afstand på skærmen</td><td>til</td></tr>
+</table></div>
+<p><strong>Markeringer</strong> gemmes pr. verden i <code>config/villagertradeinfo/marks.json</code>, med verdenens mappenavn som nøgle. En markering gælder en fortryllelse (uanset niveau) eller en ting, gemt som <code>enchantment:&lt;id&gt;</code> eller <code>item:&lt;id&gt;</code> med spillets egne id'er. For handler, hvor villageren køber, er tingen det, villageren vil have. Filen ligger i config-mappen og ikke i verdenen, fordi modden er en klientmod, og fordi samme sted skal kunne bruges til servere senere.</p>
+</div>
+
+<h2 id="arkitektur">9. Arkitektur</h2>
+<div class="card">
+<p>Samme opdeling som de andre mods: ren logik uden Minecraft-typer i <code>core</code>, Minecraft-vendte dele udenom.</p>
+<div class="tbl"><table>
+<tr><th>Del</th><th>Ansvar</th><th>Test</th></tr>
+<tr><td><code>core/</code></td><td>Datamodellen for et øjebliksbillede (villager, handel, betaling, fortryllelse med niveau). Prisberegningen. Udvælgelse af bedste handel pr. fortryllelse. Søgning, filtre og sortering. Markeringer og deres fil. Retning og afstand til et mål.</td><td>JUnit</td></tr>
+<tr><td><code>source/</code></td><td><code>TradeSource</code>: "giv mig et øjebliksbillede for denne radius". <code>SingleplayerTradeSource</code> er den eneste i første udgave og læser fra den indbyggede server på serverens tråd.</td><td>Gametest</td></tr>
+<tr><td><code>client/screen/</code></td><td>Skærmen med faner, søgefelt, filtre og liste.</td><td>Gametest</td></tr>
+<tr><td><code>client/guide/</code></td><td>Målet, omridset og pilen på skærmen.</td><td>Gametest</td></tr>
+<tr><td><code>client/</code></td><td>Indgang, taster, Mod Menu og indstillinger.</td><td>Gametest</td></tr>
+</table></div>
+<p>Skærm og vejvisning taler kun med <code>TradeSource</code> og <code>core</code>. Det er den grænse, der gør, at en serverkilde kan komme til senere uden at røre dem.</p>
+<p>Omridset kræver formentlig én mixin, fordi klienten ellers kun viser omrids på enheder, serveren har markeret. Den skal være så lille som muligt og begrundes i CLAUDE.md.</p>
+</div>
+
+<h2 id="test">10. Test</h2>
+<div class="card"><ul>
+  <li><strong>JUnit på core:</strong> prisformlen med omdømme, efterspørgsel, Hero of the Village og grænserne 1 og stakstørrelse. Bedste handel pr. fortryllelse. Hvert filter for sig og i kombination. Søgning på dansk og engelsk navn. Markeringers gem og indlæs. Retning og afstand.</li>
+  <li><strong>Client gametests:</strong> villagers med kendte handler fremkaldes med kommando i en testverden. Det efterprøves, at øjebliksbilledet indeholder dem; at prisen på skærmen er den samme som i villagerens eget vindue, også efter en helbredelsesrabat og med Hero of the Village; at en scanning ikke ændrer lager, efterspørgsel eller omdømme; at en uåbnet villager stadig kan få nye handler ved at bytte arbejdsblokken efter en scanning; at filtre og søgning ændrer listen; at stjerner overlever at verdenen lukkes og åbnes; at valg af en linje giver omrids på den rigtige villager, og at vejvisningen slutter, når den åbnes.</li>
+  <li><strong>Manuelt</strong> (Mads' verden): find en bestemt bog blandt hans egne villagers, og sammenlign tre tilfældige priser med villagernes egne vinduer. Åbn skærmen med alle hans villagers i radius og mærk efter hak.</li>
+</ul></div>
+
+<h2 id="udgivelse">11. Udgivelse og fase 2</h2>
+<div class="card"><ul>
+  <li>GitHub-repo <code>mgjuhler/villagertradeinfo</code> (public, MIT), release-tags og jar som de andre mods. CurseForge-projektet "VillagerTradeInfo" oprettes af Mads; upload-script og dagligt update-check genbruges fra AutoToolSwap.</li>
+  <li><strong>Fase 2, servere (ikke bestilt endnu):</strong> en kilde, der husker handlerne hos de villagers, spilleren selv åbner, gemt pr. serveradresse. Den fylder den samme skærm. Den åbner aldrig villagers af sig selv, for det er automatisering, mange servere forbyder.</li>
+</ul></div>
+
+<h2 id="bygger">12. Overladt til byggeren</h2>
+<div class="card"><ul>
+  <li>Hvordan øjebliksbilledet hentes fra serverens tråd uden at blokere klienten, og hvad skærmen viser i det korte øjeblik imens.</li>
+  <li>Hvordan listen tegnes (egen listewidget eller spillets), og hvordan en linje foldes ud på fanen Bøger.</li>
+  <li>Hvordan omridset laves (forventet: én mixin) og hvilken farve det får.</li>
+  <li>Hvor på skærmen pilen står, så den ikke ligger oven i hotbar, bossbar eller Xaeros minimap.</li>
+  <li>Hvordan det engelske navn findes til søgning, når spillet står på et andet sprog.</li>
+  <li>Præcis afstand for "fremme". Vejvisningen slutter under alle omstændigheder, når villageren åbnes.</li>
+  <li>Om standardtasten <kbd>V</kbd> kolliderer med noget i Mads' instans; i så fald vælges en ledig tast, og det skrives i CLAUDE.md.</li>
+</ul></div>
+
+<h2 id="beslutninger">13. Beslutninger truffet undervejs</h2>
+<div class="card"><div class="tbl"><table>
+<tr><th>Beslutning</th><th>Hvem</th><th>Hvorfor</th></tr>
+<tr><td>Egen mod frem for Trading Post</td><td>Mads, 01-12</td><td>Vil have oversigt, kartotek og vejvisning uden nyt indhold i spillet.</td></tr>
+<tr><td>Singleplayer først, servere gerne senere</td><td>Mads, 01-12</td><td>Hans villagers står i singleplayer-verdenen.</td></tr>
+<tr><td>Et eller flere filtre, der kan kombineres</td><td>Mads, 01-12</td><td></td></tr>
+<tr><td>Skærmskitsen, faner, prisen som "din pris", vejvisning med omrids og pil</td><td>Mads, 01-12 ("det virker fint")</td><td></td></tr>
+<tr><td>Filtre før bedste handel; på lager før udsolgt; købs-handler har det købte som emne</td><td>Claude</td><td>Det er sådan, man leder: "billigste, jeg kan få nu, inden for mine grænser".</td></tr>
+<tr><td>Kartoteket = handelsbare fortryllelser plus alt, der faktisk sælges</td><td>Claude</td><td>Rigtigt i standardverdener, og mangler aldrig noget i verdener med ændrede handler.</td></tr>
+<tr><td>Navnet VillagerTradeInfo</td><td>Claude (forslag)</td><td>Mads' egne ord for ideen. Kan ændres, før repoet oprettes.</td></tr>
+<tr><td>Ren klientmod med udskiftelig datakilde</td><td>Claude</td><td>Intet at installere på servere; fase 2 kan sættes på uden ombygning.</td></tr>
+<tr><td>Kartoteket viser kun fortryllelser, villagers kan sælge</td><td>Claude</td><td>Ellers står en håndfuld altid som manglende.</td></tr>
+<tr><td>Bedste handel = højeste niveau, så laveste pris, så nærmest</td><td>Claude</td><td>Man leder oftest efter maks-niveau til bedste pris.</td></tr>
+<tr><td>Markeringer pr. verden i config-mappen, på fortryllelse uanset niveau</td><td>Claude</td><td>Klientmod; samme sted kan bruges til servere.</td></tr>
+<tr><td>Prisen beregnes selv og sammenlignes med spillets vindue i tests</td><td>Claude</td><td>Spillets egen metode ændrer villageren.</td></tr>
+<tr><td>Omvandrende handlende er med på fanen Alle handler</td><td>Claude</td><td>Koster intet ekstra; kan slås fra.</td></tr>
+<tr><td>Søgning og filtre huskes kun, mens spillet kører</td><td>Claude</td><td>Et glemt filter fra i går skjuler ting uden at man ser hvorfor.</td></tr>
+<tr><td>Ingen Xaero-waypoint i første udgave</td><td>Claude</td><td>Omrids og pil dækker behovet; integration kan komme, hvis den savnes.</td></tr>
+</table></div></div>
+
+<footer>VillagerTradeInfo · designdokument 01-12-2026 · ligger i <code>docs/superpowers/specs/</code> i repoet</footer>
+
+</div>
+</body>
+</html>
