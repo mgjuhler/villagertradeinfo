@@ -69,19 +69,20 @@ public final class BookCatalog {
 				}
 				continue;
 			}
-			// Price and stock first: when they remove every seller the line goes, because it IS sold somewhere.
-			List<Offer> affordable = all.stream().filter(o -> passesPriceAndStock(o, filter)).toList();
-			if (affordable.isEmpty()) {
-				continue;
-			}
-			List<Offer> wanted = filter.maxLevelOnly()
-					? affordable.stream().filter(o -> o.enchantment().level() >= e.maxLevel()).toList()
-					: affordable;
-			if (wanted.isEmpty()) {
+			// What is looked for: with "top level only", only top-level offers count as selling it at all.
+			List<Offer> sold = filter.maxLevelOnly()
+					? all.stream().filter(o -> o.enchantment().level() >= e.maxLevel()).toList()
+					: all;
+			if (sold.isEmpty()) {
 				// Sold, but not at the top level, and the top level is what is looked for.
 				if (!filter.inStockOnly()) {
 					rows.add(nobodySells(e, marked));
 				}
+				continue;
+			}
+			// Then price and stock: when they remove every seller the line goes, because it IS sold somewhere.
+			List<Offer> wanted = sold.stream().filter(o -> passesPriceAndStock(o, filter)).toList();
+			if (wanted.isEmpty()) {
 				continue;
 			}
 			Offer best = wanted.stream().min(BEST_FIRST).orElseThrow();

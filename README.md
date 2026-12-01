@@ -15,7 +15,7 @@ Tryk **V** (kan ændres under Indstillinger → Styring). Skærmen scanner villa
 
 ### Søgning og filtre
 
-- **Søg** finder på navn og på spillets engelske id, så "mending" virker, selv om spillet står på dansk. Den søger også i betalingen og i erhvervet.
+- **Søg** finder på navn og på spillets engelske id, så "mending" virker, selv om spillet står på dansk. På fanen Alle handler søger den også i betalingen og i erhvervet, så "librarian" finder bibliotekarerne.
 - **★ Markerede** viser kun det, du har sat stjerne på. Klik på stjernen yderst til venstre på en linje for at markere. Markeringerne gemmes pr. verden.
 - **Kun maks-niveau** viser kun bøger på fortryllelsens højeste niveau.
 - **Kan købes nu** skjuler udsolgte handler og bøger, ingen sælger.

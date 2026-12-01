@@ -35,12 +35,14 @@ final class TradeRowList extends ObjectSelectionList<TradeRowList.Entry> {
 		this.screen = screen;
 	}
 
-	void setRows(List<TradeRow> rows, List<Boolean> children) {
+	/** @param keepScroll stay where the player was (a star, a fold); false starts at the top (new search, filter, tab, scan) */
+	void setRows(List<TradeRow> rows, List<Boolean> children, boolean keepScroll) {
+		double scroll = scrollAmount();
 		clearEntries();
 		for (int i = 0; i < rows.size(); i++) {
 			addEntry(new Entry(rows.get(i), children.get(i)));
 		}
-		setScrollAmount(0);
+		setScrollAmount(keepScroll ? Math.min(scroll, maxScrollAmount()) : 0);
 	}
 
 	@Override

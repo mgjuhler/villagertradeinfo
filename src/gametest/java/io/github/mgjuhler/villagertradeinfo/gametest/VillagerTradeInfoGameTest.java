@@ -92,7 +92,10 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 			guideEndsWhenTheVillagerIsOpened(ctx, server);
 			guideEndsWithMessageWhenTheVillagerIsGone(ctx, server);
 			guidePointsAtLastKnownPlaceWhenFarAway(ctx, server);
+			guideInAnotherDimensionWaitsInsteadOfPointing(ctx, server);
 			stopKeyClearsTheGuide(ctx);
+			starAndExpandKeepTheScrollPosition(ctx, server);
+			tabWhenOpeningFollowsTheSetting(ctx);
 			configScreenOpensAndSaves(ctx);
 
 			priceMatchesTheMerchantScreen(ctx, server);
@@ -362,6 +365,82 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 		server.runCommand("tp @a 0.5 100 0.5 0 0");
 		ctx.waitTicks(40);
 		check("guide still on after coming back", () -> ctx.computeOnClient(mc -> Guide.active() ? null : "guide ended on the way back"));
+	}
+
+	/** In the Nether the overworld coordinates mean nothing: no arrow, and the villager is not declared gone. */
+	private void guideInAnotherDimensionWaitsInsteadOfPointing(ClientGameTestContext ctx, TestServerContext server) {
+		chooseBook(ctx, "enchantment:minecraft:mending");
+		// right on the villager's overworld coordinates, but in the Nether
+		server.runCommand("execute in minecraft:the_nether run tp @a 3.5 120 0.5");
+		ctx.waitTicks(100);
+		check("guide in another dimension waits instead of pointing", () -> ctx.computeOnClient(mc -> {
+			if (!Guide.active()) return "the guide ended (" + Guide.lastMessageKey() + ") although the villager is alive in the overworld";
+			String hud = GuideHud.text(mc);
+			if (hud == null) return "nothing on screen";
+			if (hud.contains(" m ")) return "HUD shows a distance into another dimension: " + hud;
+			return null;
+		}));
+		server.runCommand("execute in minecraft:overworld run tp @a 0.5 100 0.5 0 0");
+		ctx.waitTicks(40);
+		check("guide points again back in the overworld", () -> ctx.computeOnClient(mc -> {
+			String hud = GuideHud.text(mc);
+			return Guide.active() && hud != null && hud.contains("3 m") ? null : "HUD says: " + hud;
+		}));
+	}
+
+	/** Clicking a star or unfolding a line far down the list must not throw the player back to the top. */
+	private void starAndExpandKeepTheScrollPosition(ClientGameTestContext ctx, TestServerContext server) {
+		server.runOnServer(s -> {
+			// a second Unbreaking seller, so its line can be unfolded
+			spawnVillager(s.overworld(), VillagerProfession.LIBRARIAN, -6.5, 100, -2.5, offers(book(s.overworld(), 11, Enchantments.UNBREAKING, 3, 0)));
+		});
+		ctx.waitTicks(10);
+		TradeScreen screen = open(ctx, 32);
+		ctx.runOnClient(mc -> screen.setListScroll(10_000));
+		ctx.waitTicks(2);
+		double before = ctx.computeOnClient(mc -> screen.listScroll());
+		check("test setup: the list is scrolled down", () -> before > 0 ? null : "the list cannot scroll; scroll is " + before);
+		ctx.runOnClient(mc -> screen.toggleMark("enchantment:minecraft:unbreaking"));
+		ctx.waitTicks(2);
+		check("a star keeps the scroll position", () -> {
+			double after = ctx.computeOnClient(mc -> screen.listScroll());
+			return after == before ? null : "scroll went from " + before + " to " + after;
+		});
+		ctx.runOnClient(mc -> screen.toggleExpanded("enchantment:minecraft:unbreaking"));
+		ctx.waitTicks(2);
+		check("unfolding keeps the scroll position", () -> {
+			double after = ctx.computeOnClient(mc -> screen.listScroll());
+			return after >= before ? null : "scroll went from " + before + " to " + after;
+		});
+		ctx.runOnClient(mc -> screen.setSearch("unbr"));
+		ctx.waitTicks(2);
+		check("a new search starts at the top", () -> ctx.computeOnClient(mc -> screen.listScroll()) == 0 ? null : "list did not go back to the top");
+		ctx.runOnClient(mc -> {
+			screen.toggleMark("enchantment:minecraft:unbreaking");
+			mc.setScreen(null);
+		});
+		ctx.waitTicks(2);
+	}
+
+	/** The setting decides the tab every time the screen opens. */
+	private void tabWhenOpeningFollowsTheSetting(ClientGameTestContext ctx) {
+		ctx.runOnClient(mc -> {
+			VillagerTradeInfoClient.config().openTab = "all";
+			mc.setScreen(new TradeScreen(new SingleplayerTradeSource()));
+		});
+		ctx.waitTicks(5);
+		check("tab when opening: all", () -> ctx.computeOnClient(mc -> mc.screen instanceof TradeScreen t && "all".equals(t.tab()) ? null : "wrong tab"));
+		ctx.runOnClient(mc -> {
+			((TradeScreen) mc.screen).setTab("all");
+			mc.setScreen(null);
+			VillagerTradeInfoClient.config().openTab = "books";
+			mc.setScreen(new TradeScreen(new SingleplayerTradeSource()));
+		});
+		ctx.waitTicks(5);
+		check("tab when opening: books, after the other tab was used", () -> ctx.computeOnClient(mc ->
+				mc.screen instanceof TradeScreen t && "books".equals(t.tab()) ? null : "the tab used last time won over the setting"));
+		ctx.runOnClient(mc -> mc.setScreen(null));
+		ctx.waitTicks(2);
 	}
 
 	private void stopKeyClearsTheGuide(ClientGameTestContext ctx) {

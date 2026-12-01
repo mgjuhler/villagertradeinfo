@@ -7,7 +7,8 @@ Ren Fabric-**klientmod** til Minecraft **26.1.2** (range `~26.1`): én skærm me
 
 ## Status (2026-12-01)
 
-- Opgave 1–9 i planen er bygget og testet automatisk.
+- Opgave 1–9 i planen er bygget og testet automatisk: 65 JUnit-tests og 61 in-game-tjek, alle grønne. Uafhængigt review af hele grenen er kørt (Opus; Fable-reviewet ramte grænsen), og syv fund er rettet med test først.
+- Jarren ligger i Mads' instans (`Fabulously Optimized (1)\mods`).
 - **Udestår:** Mads' egen afprøvning (find en bog blandt hans villagers, sammenlign tre priser, mærk efter hak med alle villagers i radius), CurseForge-projektet (oprettes af Mads), release 1.0.0.
 - Fase 2 (servere) er ikke bestilt.
 
@@ -47,13 +48,16 @@ Toolchain som MapPregen og AutoToolSwap: Java 25, Gradle 9.5.1, loom 1.17-SNAPSH
 ### Adfærdsregler der er nemme at glemme
 
 - **Scanningen læser kun.** Den kalder aldrig `updateSpecialPrices`, `startTrading` eller `stopTrading`. Prisen beregnes fra tallene i øjebliksbilledet og sammenlignes med spillets eget vindue i gametests.
-- **Filtre før bedste handel.** Pris og lager sorterer først; er alt væk, skjules linjen. Derefter maks-niveau; er alt væk dér, vises "ingen sælger den". "Ingen sælger den" skjules, når "Kan købes nu" er slået til.
+- **Filtre før bedste handel.** Først maks-niveau: sælges fortryllelsen ikke på højeste niveau, vises "ingen sælger den". Derefter pris og lager: fjerner de alle sælgere, skjules linjen, for den sælges jo. "Ingen sælger den" skjules, når "Kan købes nu" er slået til.
 - **Maks pris gælder kun betaling i smaragder**, og ikke handler, hvor villageren køber.
 - **En købs-handel har det købte som emne** (linjen hedder Papir, nøglen er `item:minecraft:paper`).
 - **Kartoteket = handelsbare fortryllelser plus alt, der faktisk sælges.**
 - **Niveau vises ikke for fortryllelser med højeste niveau 1** ("Mending", ikke "Mending I"), som spillet selv gør.
 - **Markeringer** ligger i `config/villagertradeinfo/marks.json` med verdenens mappenavn som nøgle. En ulæselig fil overskrives aldrig uden en `.bak`.
-- **Søgning og filtre er statiske felter** i `TradeScreen`: de huskes, mens spillet kører, ikke mellem sessioner.
+- **Søgning og filtre er statiske felter** i `TradeScreen`: de huskes, mens spillet kører, ikke mellem sessioner. **Fanen** følger altid indstillingen "Fane ved åbning".
+- **Listen bliver stående** ved stjerne og udfoldning; den går til toppen ved ny søgning, filter, fane eller scanning.
+- **Markeringsfilen** skrives til en `.tmp` og flyttes på plads. En ulæselig fil flyttes til `.bak`, `.bak2` osv.; en ældre backup overskrives aldrig.
+- **Vejvisning i en anden dimension** viser kun "i en anden dimension" og erklærer aldrig villageren væk; den fortsætter, når spilleren er tilbage.
 - **En villager regnes først som væk** efter 2 sekunder fraværende i et indlæst område inden for 24 blokke. Længere væk peger vejvisningen på sidste kendte sted.
 - **Vejvisningen slutter** ved højreklik på målet, nyt mål, stop-tasten, og når verdenen forlades.
 
@@ -61,6 +65,14 @@ Toolchain som MapPregen og AutoToolSwap: Java 25, Gradle 9.5.1, loom 1.17-SNAPSH
 
 - JUnit (`src/test`): pris, kartotek, liste, filtre, søgning, markeringer, config, retning, og at de to sprogfiler har samme nøgler og pladsholdere.
 - Client gametests (`VillagerTradeInfoGameTest`): bygger en lille landsby med faste handler i kode og efterprøver øjebliksbilledet, at prisen er den samme som i spillets handelsvindue (almindeligt, med omdømme, med Hero of the Village), at en scanning intet ændrer, skærmens faner, søgning og filtre, tom tilstand, markeringer der overlever at verdenen lukkes, vejvisning med omrids, rigtigt højreklik, forsvundet villager, og indstillingsskærmen.
+
+## Udskudt fra review (01-12-2026)
+
+- Erhvervsknappen kan vise et rå id, til et andet filter klikkes, når et erhvervsfilter huskes fra før.
+- Radius-feltet gemmer og scanner ved hvert tastetryk (indtast 200 giver en scanning ved 20 først). Ugyldige tal giver ingen besked.
+- Tekst kan løbe ind i hinanden ved meget smalle vinduer (GUI-bredde 320–360); navne forkortes ikke.
+- HUD'en viser vandret afstand, listen 3D-afstand, så tallene kan afvige ved højdeforskel.
+- På fanen Bøger søges kun på fortryllelsens navn og id, ikke på sælgerens erhverv.
 
 ## Release
 

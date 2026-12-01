@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -86,5 +87,36 @@ class MarksIOTest {
 		Files.writeString(f, "{\"version\":1,\"worlds\":\"oops\"}");
 		assertTrue(MarksIO.load(f, "A").keys().isEmpty());
 		assertEquals("{\"version\":1,\"worlds\":\"oops\"}", Files.readString(f));
+	}
+
+	@Test
+	void nullEntriesAreDropped() throws Exception {
+		Path f = dir.resolve("marks.json");
+		Files.writeString(f, "{\"version\":1,\"worlds\":{\"A\":[\"enchantment:minecraft:mending\", null]}}");
+		assertEquals(Set.of("enchantment:minecraft:mending"), MarksIO.load(f, "A").keys());
+	}
+
+	@Test
+	void aSecondBrokenFileDoesNotOverwriteTheFirstBackup() throws Exception {
+		Path f = dir.resolve("marks.json");
+		Files.writeString(f, "first broken file with the good marks");
+		MarksIO.save(f, "A", new Marks(Set.of("item:minecraft:paper")));
+		Files.writeString(f, "second broken file");
+		MarksIO.save(f, "A", new Marks(Set.of("item:minecraft:paper")));
+		long backups;
+		try (var files = Files.list(dir)) {
+			backups = files.filter(p -> p.getFileName().toString().startsWith("marks.json.bak")).count();
+		}
+		assertEquals(2, backups, "each broken file keeps its own backup");
+		assertEquals("first broken file with the good marks", Files.readString(dir.resolve("marks.json.bak")));
+	}
+
+	@Test
+	void savingLeavesNoTemporaryFileBehind() throws Exception {
+		Path f = dir.resolve("marks.json");
+		MarksIO.save(f, "A", new Marks(Set.of("item:minecraft:paper")));
+		try (var files = Files.list(dir)) {
+			assertEquals(List.of("marks.json"), files.map(p -> p.getFileName().toString()).toList());
+		}
 	}
 }

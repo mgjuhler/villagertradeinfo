@@ -79,7 +79,7 @@ public final class TradeList {
 	private static boolean matches(String query, TradeRow row) {
 		TradeInfo t = row.trade();
 		List<String> texts = new ArrayList<>(List.of(row.name(), t.result().name(), t.result().id(), t.costA().name(),
-				t.costA().id(), row.villager().professionName()));
+				t.costA().id(), row.villager().professionName(), row.villager().professionId()));
 		if (t.costB() != null) {
 			texts.add(t.costB().name());
 			texts.add(t.costB().id());

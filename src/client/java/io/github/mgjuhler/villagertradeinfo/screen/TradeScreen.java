@@ -61,9 +61,8 @@ public final class TradeScreen extends Screen {
 	public TradeScreen(TradeSource source) {
 		super(Component.translatable("villagertradeinfo.screen.title"));
 		this.source = source;
-		if (tab == null) {
-			tab = VillagerTradeInfoClient.config().openTab;
-		}
+		// The tab follows the setting every time; only search and filters are remembered while the game runs.
+		tab = VillagerTradeInfoClient.config().openTab;
 	}
 
 	/** Forgets search, filters and the open tab, as after a restart of the game. */
@@ -211,6 +210,10 @@ public final class TradeScreen extends Screen {
 
 	/** Recomputes the lines from snapshot, tab and filter. */
 	private void refresh() {
+		refresh(false);
+	}
+
+	private void refresh(boolean keepScroll) {
 		List<TradeRow> shown = new ArrayList<>();
 		List<Boolean> children = new ArrayList<>();
 		if (scanning || snapshot.villagers().isEmpty()) {
@@ -233,7 +236,7 @@ public final class TradeScreen extends Screen {
 			rows.forEach(r -> children.add(false));
 		}
 		if (list != null) {
-			list.setRows(shown, children);
+			list.setRows(shown, children, keepScroll);
 		}
 	}
 
@@ -282,18 +285,27 @@ public final class TradeScreen extends Screen {
 	public void toggleMark(String key) {
 		marks.toggle(key);
 		MarksIO.save(VillagerTradeInfoClient.marksFile(), worldKey, marks);
-		refresh();
+		refresh(true);
 	}
 
 	boolean isExpanded(String key) {
 		return EXPANDED.contains(key);
 	}
 
-	void toggleExpanded(String key) {
+	public void toggleExpanded(String key) {
 		if (!EXPANDED.remove(key)) {
 			EXPANDED.add(key);
 		}
-		refresh();
+		refresh(true);
+	}
+
+	/** Where the list is scrolled to, in pixels. */
+	public double listScroll() {
+		return list.scrollAmount();
+	}
+
+	public void setListScroll(double value) {
+		list.setScrollAmount(Math.min(value, list.maxScrollAmount()));
 	}
 
 	/** Picks a line: lead the player to its villager and get out of the way. */

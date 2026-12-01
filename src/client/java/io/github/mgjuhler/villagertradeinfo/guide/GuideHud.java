@@ -19,6 +19,9 @@ public final class GuideHud {
 		if (!Guide.active() || !VillagerTradeInfoClient.config().hudArrow || mc.player == null) {
 			return null;
 		}
+		if (Guide.elsewhere(mc)) {
+			return Guide.label() + " · " + net.minecraft.network.chat.Component.translatable("villagertradeinfo.guide.elsewhere").getString();
+		}
 		double px = mc.player.getX();
 		double pz = mc.player.getZ();
 		long meters = Math.round(GuideMath.distance(px, pz, Guide.x(), Guide.z()));

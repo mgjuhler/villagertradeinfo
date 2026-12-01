@@ -47,7 +47,8 @@ public final class MarksIO {
 				data = new FileData();
 				if (Files.exists(file)) {
 					// Unreadable: keep what was there, so nothing the player marked is lost for good.
-					Files.move(file, file.resolveSibling(file.getFileName() + ".bak"), StandardCopyOption.REPLACE_EXISTING);
+					// An earlier backup is never overwritten; it may be the one with the good marks.
+					Files.move(file, freeBackupName(file));
 				}
 			}
 			if (marks.keys().isEmpty()) {
@@ -58,10 +59,25 @@ public final class MarksIO {
 			if (file.getParent() != null) {
 				Files.createDirectories(file.getParent());
 			}
-			Files.writeString(file, GSON.toJson(data));
+			// Write next to the file and move it into place, so a crash halfway never leaves a broken file.
+			Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+			Files.writeString(temp, GSON.toJson(data));
+			try {
+				Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (java.nio.file.AtomicMoveNotSupportedException e) {
+				Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+			}
 		} catch (IOException e) {
 			LOG.warn("Could not save marks to {}", file, e);
 		}
+	}
+
+	private static Path freeBackupName(Path file) {
+		Path backup = file.resolveSibling(file.getFileName() + ".bak");
+		for (int n = 2; Files.exists(backup); n++) {
+			backup = file.resolveSibling(file.getFileName() + ".bak" + n);
+		}
+		return backup;
 	}
 
 	/** @return the file's content, an empty one when the file is missing, or null when it cannot be understood */
@@ -76,6 +92,7 @@ public final class MarksIO {
 			}
 			data.worlds = new TreeMap<>(data.worlds);
 			data.worlds.values().removeIf(v -> v == null);
+			data.worlds.values().forEach(v -> v.removeIf(java.util.Objects::isNull));
 			return data;
 		} catch (Exception e) {
 			LOG.warn("Could not read marks from {}: {}", file, e.toString());

@@ -99,7 +99,7 @@ public final class SingleplayerTradeSource implements TradeSource {
 		int reputation = villager.getPlayerReputation(player);
 		List<TradeInfo> trades = new ArrayList<>();
 		for (MerchantOffer offer : villager.getOffers()) {
-			// Special prices belong to whoever has the villager open right now; take them out so the numbers are the plain ones.
+			// Only base numbers are read. Special prices belong to whoever has the villager open right now and are never used.
 			trades.add(trade(offer, reputation, heroLevel));
 		}
 		String id = profession.unwrapKey().map(k -> k.identifier().toString()).orElse("minecraft:none");

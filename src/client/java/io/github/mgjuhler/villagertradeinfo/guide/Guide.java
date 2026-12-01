@@ -4,6 +4,8 @@ import io.github.mgjuhler.villagertradeinfo.VillagerTradeInfoClient;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
@@ -17,6 +19,8 @@ public final class Guide {
 	private static final double CLOSE_ENOUGH_TO_KNOW = 24.0;
 
 	private static UUID targetId;
+	/** The dimension the villager was found in; the coordinates only mean something there. */
+	private static ResourceKey<Level> dimension;
 	private static int targetEntityId;
 	private static String label = "";
 	private static double x;
@@ -38,6 +42,13 @@ public final class Guide {
 		z = atZ;
 		missingTicks = 0;
 		lastMessageKey = null;
+		Minecraft mc = Minecraft.getInstance();
+		dimension = mc.level == null ? null : mc.level.dimension();
+	}
+
+	/** True while the player is in another dimension than the villager. */
+	public static boolean elsewhere(Minecraft mc) {
+		return targetId != null && mc.level != null && dimension != null && !dimension.equals(mc.level.dimension());
 	}
 
 	/** Stops guiding. With a message key the player is told why, above the hotbar. */
@@ -91,6 +102,11 @@ public final class Guide {
 		}
 		if (mc.level == null || mc.player == null) {
 			clear(null);
+			return;
+		}
+		if (elsewhere(mc)) {
+			// Through a portal: nothing to follow here, and nothing can be declared gone. Wait for the way back.
+			missingTicks = 0;
 			return;
 		}
 		Entity entity = mc.level.getEntity(targetEntityId);

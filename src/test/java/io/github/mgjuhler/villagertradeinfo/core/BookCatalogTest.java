@@ -167,4 +167,21 @@ class BookCatalogTest {
 		TradeFilter f = NONE.withMarkedOnly(true).withMaxLevelOnly(true).withMaxPrice(20).withInStockOnly(true);
 		assertEquals(List.of("Holdbarhed"), names(BookCatalog.rows(s, f, marks)));
 	}
+
+	@Test
+	void topLevelOverThePriceLimitIsHiddenNotNobodySells() {
+		// Hunting "top level at a good price": Efficiency V exists for 40, so it is sold, just not within the limit.
+		TradeSnapshot s = snapshot(librarian(1, book(40, level(EFFICIENCY, 5))), librarian(2, book(15, level(EFFICIENCY, 4))),
+				librarian(3, book(15, level(UNBREAKING, 2))));
+		List<TradeRow> rows = BookCatalog.rows(s, NONE.withMaxLevelOnly(true).withMaxPrice(20), new Marks());
+		assertNull(row(rows, EFFICIENCY), "Efficiency V is for sale; it must not say nobody sells it");
+		assertTrue(row(rows, UNBREAKING).nobodySells(), "only lower levels of Unbreaking are sold at all");
+		assertTrue(row(rows, MENDING).nobodySells());
+	}
+
+	@Test
+	void topLevelSoldOutWithInStockOnlyIsHidden() {
+		TradeSnapshot s = snapshot(librarian(1, soldOut(book(10, level(EFFICIENCY, 5)))), librarian(2, book(9, level(EFFICIENCY, 3))));
+		assertNull(row(BookCatalog.rows(s, NONE.withMaxLevelOnly(true).withInStockOnly(true), new Marks()), EFFICIENCY));
+	}
 }

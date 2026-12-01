@@ -27,5 +27,6 @@
 	"villagertradeinfo.config.open_tab": "Fane ved åbning",
 	"villagertradeinfo.config.wandering_traders": "Vis omvandrende handlende",
 	"villagertradeinfo.config.glow_target": "Omrids på den villager, du ledes hen til",
-	"villagertradeinfo.config.hud_arrow": "Pil og afstand på skærmen"
+	"villagertradeinfo.config.hud_arrow": "Pil og afstand på skærmen",
+	"villagertradeinfo.guide.elsewhere": "i en anden dimension"
 }

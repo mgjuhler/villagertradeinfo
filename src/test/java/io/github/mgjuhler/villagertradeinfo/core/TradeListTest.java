@@ -111,4 +111,10 @@ class TradeListTest {
 		assertTrue(TradeList.rows(TradeSnapshot.empty(), NONE, new Marks()).isEmpty());
 		assertTrue(BookCatalog.rows(TradeSnapshot.empty(), NONE, new Marks()).isEmpty());
 	}
+
+	@Test
+	void searchFindsTheProfessionByItsEnglishIdToo() {
+		// The game is in Danish: the profession is shown as "Værktøjssmed", but "toolsmith" must still find it.
+		assertEquals(List.of("Diamantøkse"), names(TradeList.rows(village(), NONE.withSearch("toolsmith"), new Marks())));
+	}
 }

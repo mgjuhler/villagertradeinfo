@@ -27,5 +27,6 @@
 	"villagertradeinfo.config.open_tab": "Tab when opening",
 	"villagertradeinfo.config.wandering_traders": "Show wandering traders",
 	"villagertradeinfo.config.glow_target": "Outline on the villager you are led to",
-	"villagertradeinfo.config.hud_arrow": "Arrow and distance on screen"
+	"villagertradeinfo.config.hud_arrow": "Arrow and distance on screen",
+	"villagertradeinfo.guide.elsewhere": "in another dimension"
 }
