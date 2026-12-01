@@ -68,7 +68,8 @@ public final class VillagerTradeInfoClient implements ClientModInitializer {
 		config = ConfigIO.load(configFile());
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "keys"));
 		KeyMapping open = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("villagertradeinfo.key.open", InputConstants.KEY_V, category));
+				// K, not V: V opens AutoFish in Fabulously Optimized, and K is free there and in vanilla.
+				new KeyMapping("villagertradeinfo.key.open", InputConstants.KEY_K, category));
 		KeyMapping stop = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("villagertradeinfo.key.stop_guide", InputConstants.UNKNOWN.getValue(), category));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {

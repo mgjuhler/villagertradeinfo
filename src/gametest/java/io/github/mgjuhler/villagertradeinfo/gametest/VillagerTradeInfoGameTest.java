@@ -118,7 +118,7 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 	// ---------------------------------------------------------------- the screen
 
 	private void openKeyOpensTheScreen(ClientGameTestContext ctx) {
-		check("open key is registered on V", () -> ctx.computeOnClient(mc -> {
+		check("open key is registered on K", () -> ctx.computeOnClient(mc -> {
 			for (net.minecraft.client.KeyMapping key : mc.options.keyMappings) {
 				if ("villagertradeinfo.key.open".equals(key.getName())) {
 					return key.isUnbound() ? "the open key has no default" : null;
@@ -126,7 +126,7 @@ public class VillagerTradeInfoGameTest implements FabricClientGameTest {
 			}
 			return "no key mapping named villagertradeinfo.key.open";
 		}));
-		ctx.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_V);
+		ctx.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_K);
 		ctx.waitTicks(5);
 		check("open key opens the screen", () -> ctx.computeOnClient(mc -> mc.screen instanceof TradeScreen ? null : "screen is " + mc.screen));
 		ctx.runOnClient(mc -> mc.setScreen(null));

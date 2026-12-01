@@ -6,7 +6,7 @@ Understøtter Minecraft **26.1 – 26.1.2** i **singleplayer**. Kræver [Fabric 
 
 ## Sådan bruger du den
 
-Tryk **V** (kan ændres under Indstillinger → Styring). Skærmen scanner villagers inden for radius og viser dem.
+Tryk **K** (kan ændres under Indstillinger → Styring). Skærmen scanner villagers inden for radius og viser dem.
 
 ### To faner
 
@@ -60,7 +60,7 @@ MIT.
 
 ## English
 
-VillagerTradeInfo is a client-side Fabric mod that shows every trade of the villagers around you on one screen. Press **V**.
+VillagerTradeInfo is a client-side Fabric mod that shows every trade of the villagers around you on one screen. Press **K**.
 
 - **Books** is a catalogue of the enchanted books villagers can sell, with the best offer among your villagers for each, including the ones nobody sells.
 - **All trades** lists every trade of every villager and wandering trader in range.
