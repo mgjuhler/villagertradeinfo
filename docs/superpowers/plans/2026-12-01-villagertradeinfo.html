@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VillagerTradeInfo – implementeringsplan</title>
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--ink:#1c2430;--muted:#5d6b7d;--line:#dde3ec;--blue:#1b5e9c;--blue-soft:#eaf2fa;--green:#1f7a4d;--green-soft:#e8f5ee;--amber:#9a6a00;--amber-soft:#fdf3dc;--mono:'Cascadia Mono',Consolas,'DejaVu Sans Mono',monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 20px 80px}
+  header.top{background:linear-gradient(135deg,#123b63,#1b5e9c);color:#fff;border-radius:12px;padding:28px 32px;margin-bottom:26px;box-shadow:0 4px 18px rgba(18,59,99,.22)}
+  header.top h1{margin:0 0 6px;font-size:1.85rem;letter-spacing:-.3px}
+  header.top .sub{opacity:.88;font-size:.98rem}
+  header.top .meta{margin-top:14px;font-size:.82rem;opacity:.78}
+  a,a:hover,a:focus,a:visited{text-decoration:none} a{color:var(--blue)}
+  h2{font-size:1.28rem;margin:34px 0 12px;padding-bottom:7px;border-bottom:2px solid var(--line)}
+  h3{font-size:1.04rem;margin:22px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin:14px 0;box-shadow:0 1px 3px rgba(20,35,60,.05)}
+  .tbl{overflow-x:auto;margin:12px 0}
+  table{width:100%;border-collapse:collapse;margin:0;font-size:.86rem;background:#fff}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#eef2f7;font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  tr:last-child td{border-bottom:none}
+  code,kbd{font-family:var(--mono);font-size:.88em;background:#eef2f7;padding:1px 5px;border-radius:4px}
+  pre{background:#1e2733;color:#e6edf5;padding:14px 16px;border-radius:8px;overflow-x:auto;font-family:var(--mono);font-size:.82rem;line-height:1.5}
+  pre code{background:none;color:inherit;padding:0}
+  .note{border-left:4px solid var(--blue);background:var(--blue-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .warn{border-left:4px solid var(--amber);background:var(--amber-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  ul,ol{padding-left:22px} li{margin:5px 0}
+  .step{margin:6px 0 6px 0;padding-left:28px;text-indent:-28px}
+  .step::before{content:"☐ ";font-family:var(--mono)}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 22px;margin:14px 0 26px}
+  nav.toc ol{margin:0;padding-left:22px;columns:2;column-gap:32px}
+  nav.toc li{margin:3px 0;break-inside:avoid;font-size:.94rem}
+  footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.84rem}
+</style>
+</head>
+<body><div class="wrap">
+
+<header class="top">
+  <h1>VillagerTradeInfo – implementeringsplan</h1>
+  <div class="sub">Fabric-klientmod til Minecraft 26.1.2: oversigt over villager-handler med søgning, filtre, bog-kartotek og vejvisning</div>
+  <div class="meta">01-12-2026 · spec: <code>docs/superpowers/specs/2026-12-01-villagertradeinfo-design.html</code> · repo <code>C:\dev\villagertradeinfo</code></div>
+</header>
+
+<div class="note"><strong>Til agent-udførere:</strong> PÅKRÆVET SUB-SKILL: brug <code>superpowers:subagent-driven-development</code> eller <code>superpowers:executing-plans</code> og udfør planen opgave for opgave. Trinnene er markeret med ☐. Læs spec'en først; planen argumenterer ud fra den.</div>
+
+<div class="card">
+<p><strong>Mål:</strong> En ren klientmod, der i singleplayer læser alle handler hos villagers inden for en radius fra den indbyggede server og viser dem på én skærm med din pris, søgning, kombinerbare filtre, et kartotek over fortryllelsesbøger med egne markeringer, og vejvisning (omrids + pil) hen til en valgt villager.</p>
+<p><strong>Arkitektur:</strong> Ren JVM-logik i <code>core</code> (datamodel, pris, kartotek, filtre, markeringer, retning) uden Minecraft-imports og JUnit-testet. <code>source</code> leverer et øjebliksbillede gennem interfacet <code>TradeSource</code>; eneste implementering er <code>SingleplayerTradeSource</code>, der læser på serverens tråd og returnerer rene data. Skærm og vejvisning kender kun <code>TradeSource</code> og <code>core</code>.</p>
+<p><strong>Tech stack:</strong> Java 25, Gradle 9.5.1, fabric-loom 1.17-SNAPSHOT, Fabric Loader 0.19.3, Fabric API 0.155.2+26.1.2, Cloth Config 26.1.154, Mod Menu 18.0.0, JUnit 5.11.3, Gson, client gametests. Byggefiler kopieres fra <code>C:\dev\mappregen</code>.</p>
+</div>
+
+<h2>Globale krav (gælder alle opgaver)</h2>
+<div class="card"><ul>
+  <li>Minecraft <code>26.1.2</code>; <code>fabric.mod.json</code>: <code>"environment": "client"</code>, <code>"minecraft": "~26.1"</code>, <code>"fabricloader": ">=0.19.3"</code>, <code>"java": ">=25"</code>, <code>"fabric-api": "*"</code>, <code>"cloth-config": "*"</code>, suggests <code>modmenu</code>.</li>
+  <li>Mod-id <code>villagertradeinfo</code>, pakke <code>io.github.mgjuhler.villagertradeinfo</code>, licens MIT (Mads Juhler 2026).</li>
+  <li><code>core/</code> må ikke importere <code>net.minecraft.*</code> eller <code>net.fabricmc.*</code>.</li>
+  <li>Højst én mixin (omrids på målet). Begrundes i CLAUDE.md.</li>
+  <li>Al tekst på skærmen via nøgler <code>villagertradeinfo.*</code> i <code>en_us.json</code> og <code>da_dk.json</code>; samme nøgler og pladsholdere i begge (test). Navne på fortryllelser, ting og erhverv kommer fra spillet. Ingen små forklarende tekster på skærmen.</li>
+  <li>Scanningen må ikke ændre lager, efterspørgsel, omdømme eller handelspartner, og kalder ikke <code>updateSpecialPrices</code>, <code>startTrading</code> eller <code>stopTrading</code>.</li>
+  <li>API-navne verificeres med javap mod <code>C:\Users\mgjuh\.gradle\caches\fabric-loom\26.1.2\minecraft-client.jar</code>. Kendte: <code>net.minecraft.world.entity.npc.villager.{Villager,AbstractVillager,VillagerData,VillagerProfession}</code>, <code>...npc.wanderingtrader.WanderingTrader</code>, <code>MerchantOffer.{getBaseCostA,getItemCostB,getResult,getUses,getMaxUses,getDemand,getPriceMultiplier,isOutOfStock}</code>, <code>Villager.getPlayerReputation(Player)</code>, <code>DataComponents.STORED_ENCHANTMENTS</code>, <code>EnchantmentTags.TRADEABLE</code>, <code>Minecraft.getSingleplayerServer().submit(Supplier)</code>, <code>Minecraft.shouldEntityAppearGlowing(Entity)</code>, Fabric <code>HudElementRegistry</code>.</li>
+  <li>Build: <code>gradle-task.ps1 build runClientGameTest --no-daemon</code> fra WSL. <code>build</code> kompilerer ikke gametest-kildesættet. Windows-git. Commit og push efter hver opgave.</li>
+  <li>Standardværdier (fra spec): radius 64 (8–256), fane ved åbning Bøger, omvandrende handlende til, omrids til, pil til, tast Åbn = V, tast Stop vejvisning = ingen.</li>
+</ul></div>
+
+<h2>Review-fokus (adfærd ingen opgaves tests ellers rammer)</h2>
+<div class="card"><ol>
+  <li><strong>Ingen villagers i radius, eller skærmen åbnes uden for singleplayer:</strong> skærmen åbner med tom liste og teksten "Ingen villagers fundet" hhv. "Virker kun i singleplayer"; intet crash. Test i Task 7.</li>
+  <li><strong>Handel med pris, der rammer grænserne:</strong> rabat større end grundprisen giver 1, tillæg over stakstørrelsen giver stakstørrelsen. Test i Task 2.</li>
+  <li><strong>Bog med flere fortryllelser, eller en fortryllet ting der ikke er en bog:</strong> en bog med to fortryllelser tæller under begge; fortryllet værktøj tæller ikke i kartoteket. Test i Task 3.</li>
+  <li><strong>Målet forsvinder</strong> (dør, bliver zombie, unloades): vejvisningen slutter med besked ved død/forvandling, og peger på sidste kendte sted ved unload. Test i Task 8.</li>
+  <li><strong>Ødelagt eller forældet markeringsfil:</strong> læses som tom uden at overskrive filen; ukendte id'er bevares. Test i Task 4.</li>
+</ol></div>
+
+<h2>Filstruktur</h2>
+<div class="card"><pre>
+src/main/java/io/github/mgjuhler/villagertradeinfo/core/
+  model/TradeSnapshot.java      record(playerX,Y,Z, List&lt;VillagerInfo&gt; villagers, List&lt;EnchantInfo&gt; tradeableEnchantments, long takenAtMillis)
+  model/VillagerInfo.java       record(UUID id, int entityId, double x,y,z, String professionId, String professionName, int level, boolean wandering, List&lt;TradeInfo&gt; trades)
+  model/TradeInfo.java          record(ItemRef costA, int baseCostA, int costAMaxStack, ItemRef costB (null), int costBCount, ItemRef result, int resultCount,
+                                       List&lt;EnchantLevel&gt; bookEnchantments, int uses, int maxUses, int demand, float priceMultiplier, int reputation, int heroLevel (-1 = ingen))
+  model/ItemRef.java            record(String id, String name)             // id "minecraft:paper", name = vist navn
+  model/EnchantInfo.java        record(String id, String name, int maxLevel)
+  model/EnchantLevel.java       record(String id, String name, int level, int maxLevel)
+  PriceCalculator.java          static int price(TradeInfo)
+  TradeRow.java                 én linje til listen (se Task 3)
+  TradeFilter.java              record(String search, boolean markedOnly, boolean maxLevelOnly, boolean inStockOnly, int maxPrice (0 = ingen), String professionId (null = alle))
+  BookCatalog.java              static List&lt;TradeRow&gt; rows(TradeSnapshot, TradeFilter, Marks)
+  TradeList.java                static List&lt;TradeRow&gt; rows(TradeSnapshot, TradeFilter, Marks)
+  Marks.java, MarksIO.java      markeringer pr. verden
+  GuideMath.java                afstand, pil, højde
+  config/VtiConfig.java, config/ConfigIO.java
+src/client/java/io/github/mgjuhler/villagertradeinfo/
+  VillagerTradeInfoClient.java  indgang, taster, HUD-registrering
+  source/TradeSource.java       interface: CompletableFuture&lt;TradeSnapshot&gt; scan(int radius); boolean available()
+  source/SingleplayerTradeSource.java
+  screen/TradeScreen.java, screen/TradeRowList.java
+  guide/Guide.java, guide/GuideHud.java
+  mixin/MinecraftGlowMixin.java
+  ConfigScreenBuilder.java, ModMenuIntegration.java
+src/client/resources/villagertradeinfo.client.mixins.json
+src/test/...  JUnit pr. core-klasse + LangFilesTest
+src/gametest/java/.../gametest/VillagerTradeInfoGameTest.java
+</pre></div>
+
+<h2 id="t1">Task 1: Projektskelet</h2>
+<div class="card">
+<p class="step">Opret GitHub-repo <code>mgjuhler/villagertradeinfo</code> (public). Kopiér byggefiler, wrapper, <code>gradle-task.ps1</code>, <code>.gitignore</code>, <code>LICENSE</code>, run-scripts fra <code>C:\dev\mappregen</code> og erstat navnet. <code>gradle.properties</code> med de samme versioner, <code>mod_version=1.0.0</code>.</p>
+<p class="step"><code>fabric.mod.json</code> efter de globale krav med entrypoint <code>client</code> og mixin-config. Tom <code>VillagerTradeInfoClient</code>, lang-filer med <code>villagertradeinfo.name</code>, ikon 64×64 (smaragd-grøn baggrund med en bog-silhuet; motivet er byggerens valg), gametest-skelet der venter 20 ticks.</p>
+<p class="step">Kør <code>build</code> og <code>runClientGameTest</code>. Forventet: BUILD SUCCESSFUL, klienten starter med modden. Commit <code>build: project skeleton for Minecraft 26.1.2</code>.</p>
+</div>
+
+<h2 id="t2">Task 2: Datamodel og pris (core)</h2>
+<div class="card">
+<p><strong>Producerer:</strong> records i <code>core/model</code> som i filstrukturen og</p>
+<pre>
+final class PriceCalculator {
+  static int demandDiff(TradeInfo t)     // max(0, floor(baseCostA * demand * priceMultiplier))
+  static int specialDiff(TradeInfo t)    // -floor(reputation * priceMultiplier)  [+ hero: -max(1, floor((0.3 + 0.0625*heroLevel) * baseCostA)) når heroLevel ≥ 0]
+  static int price(TradeInfo t)          // clamp(baseCostA + demandDiff + specialDiff, 1, costAMaxStack)
+  static boolean outOfStock(TradeInfo t) // uses ≥ maxUses
+}
+</pre>
+<p class="step"><strong>Test først</strong> (<code>PriceCalculatorTest</code>): <code>basePriceWithoutModifiers</code> (grund 12 → 12); <code>demandRaisesPrice</code> (grund 10, demand 4, mult 0.05 → +2 = 12); <code>negativeDemandNeverLowersPrice</code>; <code>reputationLowersPrice</code> (grund 20, omdømme 30, mult 0.05 → −1 = 19; omdømme 100, mult 0.2 → −20 → 1 pga. grænse); <code>badReputationRaisesPrice</code> (omdømme −40, mult 0.05 → +2); <code>heroOfTheVillage</code> (grund 20, heroLevel 0 → −6 = 14; heroLevel 4 → −11 = 9; grund 1 → −1 → 1); <code>heroAndReputationAdd</code>; <code>clampsToStackSize</code> (grund 60, demand 100, mult 0.2, stak 64 → 64); <code>outOfStock</code>. Kør RED, implementér, kør GREEN. Commit <code>feat(core): trade model and price calculation</code>.</p>
+</div>
+
+<h2 id="t3">Task 3: Kartotek, liste, filtre og søgning (core)</h2>
+<div class="card">
+<pre>
+record TradeRow(Kind kind, String key, String name, int level, int maxLevel, int price, String costAName, String costBName, int costBCount,
+                int resultCount, boolean outOfStock, boolean marked, String professionName, UUID villagerId, double distance, double dy,
+                int sellers, boolean nobodySells) { enum Kind { BOOK, SELL, BUY } }
+// key = "enchantment:&lt;id&gt;" eller "item:&lt;id&gt;" (det samme som i marks.json). For BUY er emnet costA.
+final class BookCatalog { static List&lt;TradeRow&gt; rows(TradeSnapshot s, TradeFilter f, Marks m); static List&lt;TradeRow&gt; sellers(TradeSnapshot s, String enchantmentId, TradeFilter f, Marks m) }
+final class TradeList   { static List&lt;TradeRow&gt; rows(TradeSnapshot s, TradeFilter f, Marks m) }
+</pre>
+<p>Regler (spec afsnit 5): kartoteket har én linje pr. fortryllelse i <code>tradeableEnchantments</code> ∪ fortryllelser fundet på solgte bøger. Filtre anvendes på handlerne først (maks pris kun for betaling i smaragder, maks-niveau, på lager), derefter vælges bedste: på lager før udsolgt, højeste niveau, laveste pris, korteste afstand. <code>nobodySells</code> = ingen handel overhovedet (eller, med kun maks-niveau slået til, ingen på maks-niveau); skjult når "på lager" eller "maks pris" har sorteret alt fra. Søgning: indeholdt i vist navn, i id-stien (<code>mending</code>, <code>diamond_axe</code>) eller erhvervsnavnet, uden hensyn til store/små bogstaver. Sortering: kartotek efter navn; Alle handler efter navn, så pris. En bog med flere fortryllelser tæller under hver. Kun <code>minecraft:enchanted_book</code> tæller som bog.</p>
+<p class="step"><strong>Test først</strong> (<code>BookCatalogTest</code>, <code>TradeListTest</code>): <code>oneRowPerTradeableEnchantment</code>; <code>enchantmentOnlyFoundInATradeIsAdded</code>; <code>bestIsHighestLevelThenCheapestThenNearest</code>; <code>inStockBeatsOutOfStock</code>; <code>maxPriceFiltersBeforeBestIsChosen</code> (Efficiency V 40 + IV 15, maks 20 → IV 15); <code>maxLevelOnlyShowsNobodySellsWhenOnlyLowerLevels</code>; <code>inStockOnlyHidesUnsoldAndSoldOut</code>; <code>markedOnly</code>; <code>searchMatchesNameIdAndIsCaseInsensitive</code> ("MEND" finder Mending også med dansk navn); <code>bookWithTwoEnchantmentsCountsUnderBoth</code>; <code>enchantedToolIsNotInTheCatalog</code>; <code>sellersListsEveryVillagerSellingIt</code>; <code>buyTradeIsNamedAfterWhatTheVillagerWants</code>; <code>maxPriceIgnoresTradesNotPaidInEmeralds</code>; <code>maxLevelOnlyLeavesNonBookRowsAlone</code>; <code>professionFilter</code>; <code>sortedByNameThenPrice</code>; <code>filtersCombine</code>. RED, implementér, GREEN. Commit <code>feat(core): book catalogue, trade list, filters and search</code>.</p>
+</div>
+
+<h2 id="t4">Task 4: Markeringer og indstillinger (core)</h2>
+<div class="card">
+<pre>
+final class Marks { boolean isMarked(String key); void toggle(String key); Set&lt;String&gt; keys(); }
+final class MarksIO { static Marks load(Path file, String worldKey); static void save(Path file, String worldKey, Marks marks); }
+   // fil: {"version":1,"worlds":{"&lt;worldKey&gt;":["enchantment:minecraft:mending", ...]}}; andre verdeners nøgler bevares ved gem;
+   // ulæselig fil → tom Marks, filen røres ikke før næste toggle skriver en ny (den gamle omdøbes til marks.json.bak)
+final class VtiConfig { int radius = 64 (8..256); String openTab = "books" | "all"; boolean showWanderingTraders = true; boolean glowTarget = true; boolean hudArrow = true; VtiConfig clamp(); }
+final class ConfigIO { static VtiConfig load(Path); static void save(Path, VtiConfig); }   // som MapPregens: ulæselig fil overskrives ikke
+</pre>
+<p class="step"><strong>Test først</strong> (<code>MarksIOTest</code>, <code>ConfigIOTest</code>): toggle til/fra; gem + indlæs; to verdener i samme fil holdes adskilt; ulæselig fil giver tom og overskrives ikke ved load; første gem efter ulæselig fil laver <code>.bak</code>; ukendte id'er bevares; config-standarder, clamp, ukendte felter. RED, GREEN, commit <code>feat(core): marks per world and config</code>.</p>
+</div>
+
+<h2 id="t5">Task 5: Retning og afstand (core)</h2>
+<div class="card">
+<pre>
+final class GuideMath {
+  static double distance(double px, double pz, double tx, double tz)           // vandret
+  static int arrow(double px, double pz, float playerYaw, double tx, double tz) // 0..7: 0 = lige frem, 2 = til højre, 4 = bagud, 6 = til venstre
+  static int vertical(double py, double ty)                                     // +1 over, −1 under, 0 inden for 2 blokke
+}
+</pre>
+<p>Minecraft-yaw: 0 = syd (+z), 90 = vest (−x). Pilene tegnes som <code>↑ ↗ → ↘ ↓ ↙ ← ↖</code>.</p>
+<p class="step"><strong>Test først</strong> (<code>GuideMathTest</code>): mål lige frem for yaw 0, 90, 180, −90; mål til højre og venstre; bagud; diagonaler; yaw over 360 og negative; vertical-grænserne. RED, GREEN, commit <code>feat(core): guide direction math</code>.</p>
+</div>
+
+<h2 id="t6">Task 6: Øjebliksbillede fra singleplayer</h2>
+<div class="card">
+<pre>
+interface TradeSource { boolean available(); CompletableFuture&lt;TradeSnapshot&gt; scan(int radius); }
+final class SingleplayerTradeSource implements TradeSource     // available() = mc.getSingleplayerServer() != null &amp;&amp; mc.player != null
+</pre>
+<p><code>scan</code>: <code>server.submit(() -&gt; ...)</code>. På serverens tråd: find <code>ServerPlayer</code> via klientspillerens UUID; alle <code>AbstractVillager</code> i spillerens level inden for radius (AABB, derefter kugleafstand); spring over uden erhverv/nitwit og, hvis slået fra, omvandrende handlende. For hver handel bygges <code>TradeInfo</code> af <code>getBaseCostA().getCount()</code>, stakstørrelse, <code>getItemCostB()</code>, <code>getResult()</code>, <code>STORED_ENCHANTMENTS</code> når resultatet er <code>enchanted_book</code>, <code>getUses/getMaxUses/getDemand/getPriceMultiplier</code>, <code>villager.getPlayerReputation(player)</code> (0 for omvandrende), Hero of the Village-forstærkning (−1 uden effekten). Navne via <code>getHoverName().getString()</code> / <code>Enchantment.description().getString()</code> / <code>VillagerProfession.name().getString()</code>. <code>tradeableEnchantments</code> fra registret <code>Registries.ENCHANTMENT</code> og tagget <code>EnchantmentTags.TRADEABLE</code>.</p>
+<p class="step"><strong>Gametest først</strong>: fremkald tre bibliotekarer og en værktøjssmed med faste <code>Offers</code> via <code>/summon</code> (NoAI) omkring spilleren og én uden for radius. Efterprøv: <code>snapshotContainsVillagersInRadiusOnly</code>; <code>snapshotCarriesEnchantmentLevelAndCosts</code>; <code>priceMatchesTheMerchantScreen</code> (åbn villagerens vindue via <code>interact</code>, læs <code>MerchantMenu.getOffers().get(i).getCostA().getCount()</code>, sammenlign med <code>PriceCalculator.price</code> — normalt, efter en gossip-rabat sat med <code>/data</code>, og med <code>/effect give ... hero_of_the_village</code>); <code>scanDoesNotChangeTheVillager</code> (NBT for Offers og Gossips ens før og efter); <code>unopenedVillagerCanStillBeRerolled</code> (villager uden Offers scannes, får erhverv skiftet og kan få nye handler: <code>getVillagerXp()==0</code> og ingen <code>uses</code>); <code>wanderingTraderIncludedUnlessDisabled</code>; <code>tradeableEnchantmentsListed</code> (indeholder mending, ikke swift_sneak). RED, implementér, GREEN. Commit <code>feat: singleplayer trade snapshot</code>.</p>
+</div>
+
+<h2 id="t7">Task 7: Skærmen</h2>
+<div class="card">
+<p><code>TradeScreen extends Screen</code> (pauser ikke spillet). Øverst: titel, radius (talfelt 8–256, gemmes i config ved ændring), antal villagers, knap Scan. Række 2: søgefelt, faneknapper Bøger / Alle handler. Række 3: til/fra-knapper ★ Markerede, Kun maks-niveau, Kan købes nu, talfelt Maks pris, og på Alle handler en erhvervsvælger. Derunder <code>TradeRowList</code> (rullende liste). En linje tegner: stjerne (klik = toggle + gem), navn (+ romertal for niveau), pris med ikon af betalingstingene, erhverv, afstand med ↑/↓. Udsolgt = gennemstreget. "ingen sælger den" i dæmpet farve. På Bøger foldes en linje med flere sælgere ud ved klik på en lille pil yderst til højre. Klik på selve linjen: <code>Guide.setTarget(...)</code> og luk. Tom tilstand: én linje midt på listen, "Ingen villagers fundet" eller "Virker kun i singleplayer". Mens scanningen kører: "Scanner…". Filtertilstanden ligger i et statisk felt, så den huskes, mens spillet kører.</p>
+<p class="step"><strong>Gametest først</strong>: <code>screenOpensWithBooksTab</code> (rækker for de fremkaldte bøger + screenshot); <code>searchNarrowsTheList</code>; <code>filtersChangeTheList</code> (maks pris, kun maks-niveau, på lager, markerede); <code>allTradesTabShowsToolsmith</code>; <code>starSurvivesClosingTheWorld</code> (sæt stjerne, luk og åbn verdenen, stjernen er der); <code>emptyStateWithoutVillagers</code>; <code>radiusChangeRescans</code>; <code>openKeyOpensTheScreen</code>. Rækkerne læses via <code>TradeScreen.visibleRows()</code>. RED, implementér, GREEN, se screenshots igennem. Commit <code>feat: trade screen with tabs, search and filters</code>.</p>
+</div>
+
+<h2 id="t8">Task 8: Vejvisning</h2>
+<div class="card">
+<pre>
+final class Guide {
+  static void setTarget(UUID villagerId, int entityId, String label, double x, double y, double z)
+  static void clear(String messageKey /* null = stille */)
+  static boolean active(); static UUID targetId();
+  static void tick(Minecraft mc)        // opdaterer sidste kendte sted fra klientens enhed; slutter ved død/forvandling, ved åbning af målets handelsvindue, ved verdensskift
+  static boolean shouldGlow(Entity e)   // bruges af mixinen
+}
+</pre>
+<p>Mixin: <code>@Inject</code> i <code>Minecraft.shouldEntityAppearGlowing</code> ved HEAD, returnerer true når <code>Guide.shouldGlow(entity)</code> og config tillader det. <code>GuideHud</code> registreres med <code>HudElementRegistry</code> og tegner <code>&lt;label&gt; · &lt;afstand&gt; m &lt;pil&gt; &lt;↑/↓&gt;</code> øverst midt på skærmen under en eventuel bossbar.</p>
+<p class="step"><strong>Gametest først</strong>: <code>selectingARowTargetsThatVillager</code> (klik linje → <code>Guide.targetId()</code> er den rigtige UUID, skærmen lukket, <code>mc.shouldEntityAppearGlowing(entity)</code> true for målet og false for en anden); <code>guideEndsWhenTheVillagerIsOpened</code>; <code>guideEndsWithMessageWhenTheVillagerDies</code> (<code>/kill</code>); <code>guidePointsAtLastKnownPlaceWhenUnloaded</code> (teleportér spilleren langt væk: stadig aktiv, afstand &gt; 500); <code>stopKeyClearsTheGuide</code>; <code>guideClearedWhenLeavingTheWorld</code>; screenshot med HUD. RED, implementér, GREEN. Commit <code>feat: guide to the selected villager</code>.</p>
+</div>
+
+<h2 id="t9">Task 9: Indstillinger og Mod Menu</h2>
+<div class="card">
+<p class="step">Cloth Config-skærm med de fem indstillinger fra spec afsnit 8, Mod Menu-entrypoint, taster i egen kategori. Gametest <code>configScreenOpensAndSaves</code> + rundtur gennem filen. Commit <code>feat: settings screen and mod menu entry</code>.</p>
+</div>
+
+<h2 id="t10">Task 10: Dokumentation, review og klargøring</h2>
+<div class="card">
+<p class="step">README (dansk, engelsk afsnit nederst; kun fakta), CLAUDE.md (status, build, API-noter, adfærdsregler, release-opskrift), upload-script og update-check kopieret fra MapPregen med <code>PROJECT_ID=TODO</code>.</p>
+<p class="step">Hele kæden grøn. Uafhængigt review af hele grenen; vigtige fund rettes med test først.</p>
+<p class="step">Jar lægges i Mads' instans, når Minecraft ikke kører. Manuel tjekliste (Mads): find en bestemt bog blandt egne villagers; sammenlign tre priser med villagernes egne vinduer; åbn skærmen med alle villagers i radius og mærk efter hak.</p>
+<p class="step">Release 1.0.0 og CurseForge, når Mads har prøvet den og oprettet CurseForge-projektet.</p>
+</div>
+
+<footer>VillagerTradeInfo · implementeringsplan 01-12-2026</footer>
+
+</div></body></html>
