@@ -12,7 +12,7 @@ CHANGELOG_FILE="${4:?missing changelog file}"
 DISPLAY_NAME="VillagerTradeInfo $MOD_VERSION"
 
 # Set this to the CurseForge project id once Mads has created the project.
-PROJECT_ID=TODO
+PROJECT_ID=1844758
 [ "$PROJECT_ID" != "TODO" ] || { echo "PROJECT_ID is not set yet: create the CurseForge project and put its id in this script" >&2; exit 1; }
 API=https://minecraft.curseforge.com/api
 TOKEN=$(cat ~/.curseforge/token)
@@ -43,6 +43,7 @@ METADATA=$(jq -n \
 		gameVersions: $gameVersions,
 		releaseType: "release",
 		relations: {projects: [
+			{slug: "fabric-api", type: "requiredDependency"},
 			{slug: "cloth-config", type: "requiredDependency"},
 			{slug: "modmenu", type: "optionalDependency"}
 		]}
